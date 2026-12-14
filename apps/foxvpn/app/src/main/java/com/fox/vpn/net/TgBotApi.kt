@@ -17,7 +17,14 @@ object TgBotApi {
 
     data class BotInfo(val id: Long, val username: String)
 
-    fun getMe(token: String): Result<BotInfo> = call("getMe", token, null)
+    fun getMe(token: String): Result<BotInfo> {
+        return call("getMe", token, null).map { json ->
+            BotInfo(
+                id = json.get("id")?.asLong ?: 0L,
+                username = json.get("username")?.asString ?: "",
+            )
+        }
+    }
 
     fun sendMessage(token: String, chatId: String, text: String): Result<Unit> {
         val body = gson.toJson(mapOf("chat_id" to chatId, "text" to text))
