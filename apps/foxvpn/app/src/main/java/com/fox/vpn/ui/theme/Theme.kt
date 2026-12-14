@@ -9,6 +9,7 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -34,19 +35,19 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = FoxOrange,
+    primary = HappViolet,
     onPrimary = FoxWhite,
     primaryContainer = FoxOrangeDim,
     onPrimaryContainer = FoxWhite,
-    secondary = FoxTeal,
-    onSecondary = FoxWhite,
-    background = FoxDarkBackground,
-    onBackground = FoxWhite,
-    surface = FoxDarkCard,
-    onSurface = FoxWhite,
-    surfaceVariant = FoxDarkSurface,
-    onSurfaceVariant = FoxGray,
-    error = FoxRed,
+    secondary = HappMint,
+    onSecondary = Color(0xFF0B0E15),
+    background = HappBackground,
+    onBackground = HappText,
+    surface = HappSurface,
+    onSurface = HappText,
+    surfaceVariant = HappSurfaceHigh,
+    onSurfaceVariant = HappTextDim,
+    error = HappRed,
 )
 
 private val FoxTypography = Typography(

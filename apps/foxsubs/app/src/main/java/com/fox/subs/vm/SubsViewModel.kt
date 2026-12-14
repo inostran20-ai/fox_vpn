@@ -7,9 +7,11 @@ import com.fox.subs.logic.SubscriptionLogic
 import com.fox.subs.model.AdminSettings
 import com.fox.subs.model.Client
 import com.fox.subs.model.Plan
+import com.fox.subs.model.Registration
 import com.fox.subs.model.ServerConfig
 import com.fox.subs.model.SubStatus
 import com.fox.subs.model.Subscription
+import com.fox.subs.net.AdminApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -35,6 +37,9 @@ class SubsViewModel : ViewModel() {
 
     private val _settings = MutableStateFlow(store.loadSettings())
     val settings: StateFlow<AdminSettings> = _settings.asStateFlow()
+
+    private val _registrations = MutableStateFlow<List<Registration>>(emptyList())
+    val registrations: StateFlow<List<Registration>> = _registrations.asStateFlow()
 
     private val _snackbar = MutableStateFlow<String?>(null)
     val snackbar: StateFlow<String?> = _snackbar.asStateFlow()
@@ -184,5 +189,52 @@ class SubsViewModel : ViewModel() {
             _settings.value = store.loadSettings()
         }
         return ok
+    }
+
+    fun refreshRegistrations() {
+        val settings = _settings.value
+        val server = AdminApi.normalizeServer(settings.serverBaseUrl)
+        if (server.isBlank()) {
+            notify("Укажите адрес сервера в настройках")
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                AdminApi.fetchRegistrations(server, settings.adminToken)
+            }
+            result.fold(
+                onSuccess = { _registrations.value = it },
+                onFailure = { notify("Не удалось получить заявки: ${it.message}") },
+            )
+        }
+    }
+
+    fun issueKey(
+        registration: Registration,
+        serverIds: List<String>,
+        durationDays: Int,
+        onIssued: (String) -> Unit,
+    ) {
+        val settings = _settings.value
+        val server = AdminApi.normalizeServer(settings.serverBaseUrl)
+        val servers = _servers.value.filter { it.id in serverIds }
+        if (servers.isEmpty()) {
+            notify("Выберите хотя бы один сервер")
+            return
+        }
+        val payload = servers.joinToString("; ") { it.uri }
+        val expiresAt = System.currentTimeMillis() + durationDays * SubscriptionLogic.DAY_MS
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                AdminApi.issue(server, settings.adminToken, registration.id, payload, expiresAt, "")
+            }
+            result.fold(
+                onSuccess = { issued ->
+                    refreshRegistrations()
+                    onIssued(issued.key)
+                },
+                onFailure = { notify("Не удалось выдать ключ: ${it.message}") },
+            )
+        }
     }
 }

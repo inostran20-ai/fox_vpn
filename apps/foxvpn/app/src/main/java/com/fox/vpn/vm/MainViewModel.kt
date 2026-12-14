@@ -194,4 +194,75 @@ class MainViewModel : ViewModel() {
             if (sub.lastUpdated < staleBefore) refreshSubscription(sub)
         }
     }
+
+    fun registerOnServer(rawUsername: String) {
+        val settings = _settings.value
+        val server = com.fox.vpn.net.FoxApi.normalizeServer(settings.serverBaseUrl)
+        if (server.isBlank()) {
+            notify("Укажите адрес сервера в настройках")
+            return
+        }
+        val username = rawUsername.trim().lstrip("@")
+        if (!Regex("^[A-Za-z0-9_]{4,32}$").matches(username)) {
+            notify("Ник в Telegram: 4-32 символа, латиница/цифры/_")
+            return
+        }
+        viewModelScope.launch {
+            val device = android.os.Build.MODEL ?: "android"
+            val result = withContext(Dispatchers.IO) {
+                com.fox.vpn.net.FoxApi.register(server, username, device)
+            }
+            result.fold(
+                onSuccess = {
+                    updateSettings { s -> s.copy(tgUsername = username) }
+                    notify("Заявка отправлена: @$username. Ключ пришлёт администратор в Telegram.")
+                },
+                onFailure = { notify("Не удалось отправить заявку: ${it.message}") },
+            )
+        }
+    }
+
+    fun loadSubscriptionByKey(rawKey: String) {
+        val settings = _settings.value
+        val server = com.fox.vpn.net.FoxApi.normalizeServer(settings.serverBaseUrl)
+        val key = rawKey.trim().uppercase()
+        if (server.isBlank()) {
+            notify("Укажите адрес сервера в настройках")
+            return
+        }
+        if (key.isBlank()) {
+            notify("Введите ключ")
+            return
+        }
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                com.fox.vpn.net.FoxApi.fetchSubscriptionByKey(server, key)
+            }
+            result.fold(
+                onSuccess = { payload ->
+                    addFromText(payload, source = "$server/sub/$key")
+                    updateSettings { s -> s.copy(subscriptionKey = key) }
+                    val exists = _subscriptions.value.any { it.url == "$server/sub/$key" }
+                    if (!exists) {
+                        val subs = _subscriptions.value.toMutableList()
+                        subs.add(
+                            Subscription(
+                                id = java.util.UUID.randomUUID().toString(),
+                                name = "Ключ $key",
+                                url = "$server/sub/$key",
+                                addedAt = System.currentTimeMillis(),
+                            )
+                        )
+                        store.saveSubscriptions(subs)
+                        _subscriptions.value = subs
+                    }
+                    notify("Подписка по ключу $key загружена")
+                },
+                onFailure = { notify("Ключ не найден или сервер недоступен: ${it.message}") },
+            )
+        }
+    }
 }
+
+private fun String.lstrip(prefix: String): String =
+    if (startsWith(prefix)) drop(prefix.length) else this

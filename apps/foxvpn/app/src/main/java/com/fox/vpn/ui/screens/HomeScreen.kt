@@ -48,7 +48,14 @@ import com.fox.vpn.core.TrafficStats
 import com.fox.vpn.core.VpnState
 import com.fox.vpn.model.Profile
 import com.fox.vpn.ui.Format
-import com.fox.vpn.ui.theme.FoxCoral
+import com.fox.vpn.ui.theme.HappBackground
+import com.fox.vpn.ui.theme.HappBlue
+import com.fox.vpn.ui.theme.HappMint
+import com.fox.vpn.ui.theme.HappSurface
+import com.fox.vpn.ui.theme.HappSurfaceHigh
+import com.fox.vpn.ui.theme.HappText
+import com.fox.vpn.ui.theme.HappTextDim
+import com.fox.vpn.ui.theme.HappViolet
 import com.fox.vpn.ui.theme.FoxOrange
 import com.fox.vpn.ui.theme.FoxOrangeDark
 import com.fox.vpn.ui.theme.FoxWhite
@@ -159,61 +166,73 @@ private fun HeroCard(
 ) {
     val connected = state is VpnState.Running
     val starting = state is VpnState.Starting
+    val failed = state is VpnState.Failed
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                brush = Brush.linearGradient(listOf(FoxOrange, FoxCoral, FoxOrangeDark)),
+                brush = Brush.linearGradient(
+                    listOf(Color(0xFF1B1630), Color(0xFF141B2E))
+                ),
                 shape = MaterialTheme.shapes.extraLarge,
             )
-            .padding(24.dp),
+            .padding(vertical = 28.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = when {
-                    connected -> "Вы в безопасности"
-                    starting -> "Подключаемся…"
-                    else -> "Путешествуйте без границ"
+                    connected -> "Защищено"
+                    starting -> "Подключение…"
+                    failed -> "Ошибка соединения"
+                    else -> "Не защищено"
                 },
-                color = FoxWhite,
-                fontSize = 26.sp,
+                color = if (connected) HappMint else HappText,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
-                text = profile?.title ?: "Выберите сервер ниже",
-                color = FoxWhite.copy(alpha = 0.9f),
+                text = profile?.let { "${it.flagEmoji} ${it.title}" } ?: "Выберите сервер",
+                color = HappTextDim,
                 style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(24.dp))
             Box(
                 modifier = Modifier
-                    .size(112.dp)
-                    .background(Color.White.copy(alpha = 0.25f), CircleShape)
-                    .padding(8.dp)
-                    .background(Color.White, CircleShape)
+                    .size(148.dp)
+                    .background(
+                        brush = Brush.linearGradient(
+                            if (connected) listOf(HappMint, HappBlue) else listOf(HappViolet, HappBlue)
+                        ),
+                        shape = CircleShape,
+                    )
+                    .padding(5.dp)
+                    .background(HappBackground, CircleShape)
+                    .padding(10.dp)
+                    .background(
+                        brush = Brush.linearGradient(listOf(HappSurfaceHigh, HappSurface)),
+                        shape = CircleShape,
+                    )
                     .clickable(onClick = onToggle),
                 contentAlignment = Alignment.Center,
             ) {
                 if (starting) {
-                    CircularProgressIndicator(color = FoxOrange)
+                    CircularProgressIndicator(color = HappViolet)
                 } else {
                     Icon(
                         imageVector = if (connected) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                         contentDescription = if (connected) "Отключить" else "Подключить",
-                        tint = FoxOrange,
-                        modifier = Modifier.size(48.dp),
+                        tint = if (connected) HappMint else HappViolet,
+                        modifier = Modifier.size(52.dp),
                     )
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Spacer(Modifier.height(24.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 StatChip("↑", Format.bytes(stats.uplinkBytes))
                 StatChip("↓", Format.bytes(stats.downlinkBytes))
-                StatChip(
-                    "⚡",
-                    if (connected) "онлайн" else if (starting) "…" else "офлайн",
-                )
+                StatChip("⚡", if (connected) "онлайн" else if (starting) "…" else "офлайн")
             }
         }
     }

@@ -53,4 +53,16 @@ enum class SubStatus {
 data class AdminSettings(
     val subscriptionBaseUrl: String = "",
     val businessName: String = "Fox Subs",
+    val serverBaseUrl: String = "",
+    val adminToken: String = "",
+)
+
+/** Registration request from the Fox VPN client (see server /api/register). */
+data class Registration(
+    val id: String = "",
+    val tg_username: String = "",
+    val device: String = "",
+    val status: String = "pending",
+    val created_at: Long = 0L,
+    val key: String? = null,
 )

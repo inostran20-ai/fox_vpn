@@ -2,6 +2,7 @@ package com.fox.subs.ui
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.Settings
@@ -26,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import com.fox.subs.ui.screens.ClientsScreen
 import com.fox.subs.ui.screens.DashboardScreen
 import com.fox.subs.ui.screens.PlansScreen
+import com.fox.subs.ui.screens.RegistrationsScreen
 import com.fox.subs.ui.screens.ServersScreen
 import com.fox.subs.ui.screens.SettingsScreen
 import com.fox.subs.ui.screens.SubscriptionDetailScreen
@@ -49,6 +51,7 @@ fun FoxSubsNavHost(viewModel: SubsViewModel) {
 
     val items = listOf(
         BottomItem("dashboard", "Обзор", Icons.Filled.PieChart),
+        BottomItem("requests", "Заявки", Icons.Filled.Notifications),
         BottomItem("subs", "Подписки", Icons.Filled.Subscriptions),
         BottomItem("clients", "Клиенты", Icons.Filled.People),
         BottomItem("settings", "Ещё", Icons.Filled.Settings),
@@ -85,6 +88,7 @@ fun FoxSubsNavHost(viewModel: SubsViewModel) {
             modifier = androidx.compose.ui.Modifier.padding(padding),
         ) {
             composable("dashboard") { DashboardScreen(navController, viewModel) }
+            composable("requests") { RegistrationsScreen(viewModel) }
             composable("subs") { SubscriptionsScreen(navController, viewModel) }
             composable("clients") { ClientsScreen(navController, viewModel) }
             composable("settings") { SettingsScreen(navController, viewModel) }

@@ -102,6 +102,18 @@ fun SettingsScreen(viewModel: MainViewModel) {
                     checked = settings.autoUpdateSubscriptions,
                     onChange = { viewModel.updateSettings { s -> s.copy(autoUpdateSubscriptions = it) } },
                 )
+                var serverUrl by remember(settings.serverBaseUrl) { mutableStateOf(settings.serverBaseUrl) }
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it },
+                    label = { Text("Адрес сервера FoxSubs (http://1.2.3.4:8080)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(onClick = {
+                    viewModel.updateSettings { s -> s.copy(serverBaseUrl = serverUrl.trim()) }
+                    viewModel.notify("Адрес сервера сохранён")
+                }) { Text("Сохранить сервер") }
             }
         }
 
