@@ -69,14 +69,14 @@ fun SubscriptionsScreen(viewModel: MainViewModel) {
 
             RegistrationCard(
                 tgUsername = settings.tgUsername,
-                onRegister = { viewModel.registerOnServer(it) },
+                onRegister = { viewModel.registerViaBot(it) },
             )
 
             Spacer(Modifier.height(12.dp))
 
             KeyCard(
                 key = settings.subscriptionKey,
-                onLoad = { viewModel.loadSubscriptionByKey(it) },
+                onLoad = { viewModel.importSubscriptionKey(it) },
             )
 
             Spacer(Modifier.height(16.dp))
@@ -163,7 +163,7 @@ private fun RegistrationCard(tgUsername: String, onRegister: (String) -> Unit) {
             }
             if (tgUsername.isBlank()) {
                 Text(
-                    "Впишите свой ник в Telegram — администратор увидит заявку и выдаст вам ключ подписки.",
+                    "Впишите свой ник в Telegram — заявка уйдёт администратору прямо в Telegram, без сервера. Ключ придёт вам от администратора или бота.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = HappTextDim,
                 )
@@ -183,7 +183,7 @@ private fun RegistrationCard(tgUsername: String, onRegister: (String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
-                    "Ожидайте ключ от администратора в Telegram, затем введите его ниже.",
+                    "Вставьте ключ от администратора в поле ниже — подписка добавится сразу.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = HappMint,
                 )
@@ -202,13 +202,15 @@ private fun KeyCard(key: String, onLoad: (String) -> Unit) {
             Text("Подписка по ключу", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = value,
-                onValueChange = { value = it.uppercase() },
-                label = { Text(if (key.isBlank()) "Специальный ключ от администратора" else "Текущий ключ: $key") },
-                singleLine = true,
+                onValueChange = { value = it },
+                label = { Text("Ключ FOX1-… от администратора") },
+                placeholder = { Text("FOX1-…") },
+                minLines = 2,
+                maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedButton(onClick = { onLoad(value) }, enabled = value.isNotBlank()) {
-                Text(if (key.isBlank()) "Найти подписку" else "Обновить по ключу")
+                Text(if (key.isBlank()) "Добавить подписку по ключу" else "Добавить серверы из ключа")
             }
         }
     }

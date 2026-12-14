@@ -53,16 +53,28 @@ enum class SubStatus {
 data class AdminSettings(
     val subscriptionBaseUrl: String = "",
     val businessName: String = "Fox Subs",
-    val serverBaseUrl: String = "",
-    val adminToken: String = "",
-)
+    val botToken: String = DEFAULT_BOT_TOKEN,
+    val adminChatId: String = DEFAULT_ADMIN_CHAT_ID,
+) {
+    companion object {
+        const val DEFAULT_BOT_TOKEN = "REDACTED-BOT-TOKEN"
+        const val DEFAULT_ADMIN_CHAT_ID = "REDACTED-ADMIN-ID"
+    }
+}
 
-/** Registration request from the Fox VPN client (see server /api/register). */
-data class Registration(
-    val id: String = "",
-    val tg_username: String = "",
-    val device: String = "",
-    val status: String = "pending",
-    val created_at: Long = 0L,
-    val key: String? = null,
-)
+/** A user who wrote to the bot (usually after pressing /start). */
+data class BotUser(
+    val chatId: Long = 0L,
+    val username: String = "",
+    val firstName: String = "",
+    val lastName: String = "",
+    val lastText: String = "",
+    val lastSeenAt: Long = 0L,
+) {
+    val displayName: String
+        get() = when {
+            username.isNotBlank() -> "@$username"
+            firstName.isNotBlank() -> firstName
+            else -> chatId.toString()
+        }
+}
