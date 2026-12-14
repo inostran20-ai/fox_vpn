@@ -16,8 +16,21 @@ android {
         applicationId = "com.fox.subs"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("keystore/fox-release.keystore")
+            storePassword = "2765d3e875fb3d272dd6eff57e9914a3"
+            storeType = "PKCS12"
+            keyAlias = "foxsign"
+            keyPassword = "2765d3e875fb3d272dd6eff57e9914a3"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
@@ -27,6 +40,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 

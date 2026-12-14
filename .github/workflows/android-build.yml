@@ -32,9 +32,9 @@ jobs:
         working-directory: apps/foxvpn
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
-      - name: Build Fox Subs (debug APK)
+      - name: Build Fox Subs (release APK)
         working-directory: apps/foxsubs
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Fox Subs unit tests
         working-directory: apps/foxsubs
@@ -44,22 +44,22 @@ jobs:
         run: |
           mkdir -p dist
           cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.2.1-release.apk
-          cp apps/foxsubs/app/build/outputs/apk/debug/app-debug.apk dist/FoxSubs-1.2.0-debug.apk
+          cp apps/foxsubs/app/build/outputs/apk/release/app-release.apk dist/FoxSubs-1.2.1-release.apk
           ls -la dist
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.1 dist/*.apk \
-            --title "Fox VPN v1.2.1 — защита кода и данных" \
-            --notes "Fox VPN (клиент) теперь собран в защищённом release-варианте.
+          gh release create v1.2.2 dist/*.apk \
+            --title "Fox VPN + Fox Subs v1.2.2 — постоянная release-подпись" \
+            --notes "Оба приложения теперь подписаны постоянным release-ключом (v1+v2+v3 схемы подписи).
 
-          - R8: обфускация и минимизация всего кода приложения (кроме моделей Gson и Xray-ядра), сжатие ресурсов.
-          - Release-сборка без флага debuggable.
-          - Настройки (токен бота, ключ подписки) шифруются AES-GCM ключом из Android Keystore.
-          - Токен бота больше не лежит в dex открытым текстом.
+          - Исправлена установка FoxSubs: раньше debug-APK содержал только v2-подпись, и часть антивирусов сообщала «сертификат не найден». Теперь в APK есть полноценный сертификат.
+          - Подпись стабильна между релизами: обновления устанавливаются поверх, не удаляя данные.
+          - Fox VPN 1.2.1 — без изменений кода (переподписан тем же ключом).
+          - Fox Subs 1.2.1 — release-сборка без debuggable.
 
-          FoxSubs — без изменений (1.2.0)." \
+          ВАЖНО: перед установкой удалите старую версию FoxSubs — подпись сменилась с отладочной на release." \
             || true
-          gh release upload v1.2.1 dist/*.apk --clobber
+          gh release upload v1.2.2 dist/*.apk --clobber
