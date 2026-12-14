@@ -8,6 +8,7 @@ import com.fox.vpn.core.VpnState
 import com.fox.vpn.model.Profile
 import com.fox.vpn.net.SubscriptionFetcher
 import com.fox.vpn.parser.ShareLinkParser
+import com.fox.vpn.store.ServerGroup
 import com.fox.vpn.store.Settings
 import com.fox.vpn.store.Subscription
 import java.net.InetSocketAddress
