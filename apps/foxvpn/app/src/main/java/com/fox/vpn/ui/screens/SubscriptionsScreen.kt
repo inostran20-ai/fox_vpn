@@ -67,13 +67,6 @@ fun SubscriptionsScreen(viewModel: MainViewModel) {
             Text("Подписки", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(12.dp))
 
-            RegistrationCard(
-                tgUsername = settings.tgUsername,
-                onRegister = { viewModel.registerViaBot(it) },
-            )
-
-            Spacer(Modifier.height(12.dp))
-
             KeyCard(
                 key = settings.subscriptionKey,
                 onLoad = { viewModel.importSubscriptionKey(it) },
@@ -146,71 +139,36 @@ fun SubscriptionsScreen(viewModel: MainViewModel) {
 }
 
 @Composable
-private fun RegistrationCard(tgUsername: String, onRegister: (String) -> Unit) {
-    var username by remember(tgUsername) { mutableStateOf(tgUsername) }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Key, contentDescription = null, tint = HappViolet)
-                Spacer(Modifier.height(0.dp))
-                Text(
-                    "  Регистрация",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (tgUsername.isBlank()) {
-                Text(
-                    "Впишите свой ник в Telegram — заявка уйдёт администратору прямо в Telegram, без сервера. Ключ придёт вам от администратора или бота.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HappTextDim,
-                )
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    label = { Text("Ник в Telegram, например @ivan") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedButton(onClick = { onRegister(username) }, enabled = username.isNotBlank()) {
-                    Text("Отправить заявку")
-                }
-            } else {
-                Text(
-                    "Вы зарегистрированы как @$tgUsername.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    "Вставьте ключ от администратора в поле ниже — подписка добавится сразу.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HappMint,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun KeyCard(key: String, onLoad: (String) -> Unit) {
     var value by remember(key) { mutableStateOf(key) }
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Подписка по ключу", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Key, contentDescription = null, tint = HappViolet)
+                Text(
+                    "  Вход по ключу",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Text(
+                "Вставьте ключ, который выдал бот или администратор в Telegram — все серверы подписки добавятся сразу.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HappTextDim,
+            )
             OutlinedTextField(
                 value = value,
                 onValueChange = { value = it },
-                label = { Text("Ключ FOX1-… от администратора") },
+                label = { Text("Ключ FOX1-…") },
                 placeholder = { Text("FOX1-…") },
                 minLines = 2,
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedButton(onClick = { onLoad(value) }, enabled = value.isNotBlank()) {
-                Text(if (key.isBlank()) "Добавить подписку по ключу" else "Добавить серверы из ключа")
+                Text(if (key.isBlank()) "Войти по ключу" else "Добавить серверы из ключа")
             }
         }
     }

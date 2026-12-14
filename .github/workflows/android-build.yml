@@ -43,20 +43,21 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p dist
-          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.2.3-release.apk
-          cp apps/foxsubs/app/build/outputs/apk/release/app-release.apk dist/FoxSubs-1.2.1-release.apk
+          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.3.0-release.apk
+          cp apps/foxsubs/app/build/outputs/apk/release/app-release.apk dist/FoxSubs-1.3.0-release.apk
           ls -la dist
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.3 dist/*.apk \
-            --title "Fox VPN v1.2.3 — APK вдвое меньше (легче качать с мобильного интернета)" \
-            --notes "Fox VPN 1.2.3:
-          - Xray-ядро теперь только под реальные телефоны (arm64-v8a + armeabi-v7a), убраны x86/x86_64 (они нужны лишь эмуляторам).
-          - APK: ~38 МБ вместо 61 МБ — качается быстрее и не обрывается на мобильном интернете.
+          gh release create v1.3.0 dist/*.apk \
+            --title "Fox VPN + Fox Subs v1.3.0 — вход по ключу от бота" \
+            --notes "Новая схема: ключ подписки выдаёт Telegram-бот (bot/bot.py в репозитории).
 
-          FoxSubs 1.2.1 — без изменений (переподписан тем же release-ключом)." \
+          - Fox VPN 1.3.0: вход по ключу FOX1- — конфигурации (vless/ss/vmess/trojan) зашиты внутрь ключа и расшифровываются локально. Из клиента убраны токен бота и чат-ID — секретов в приложении нет.
+          - Fox Subs 1.3.0: админ-приложение (планы, клиенты, серверы, отправка ключей ботом); токен бота вписывается в настройках, в коде не хранится.
+          - bot/bot.py: полноценный бот на чистом Python — хранит готовые конфиги (/addconfig), выдаёт персональные ключи по /start, ведёт список пользователей.
+          - Все сборки подписаны постоянным release-ключом (v1+v2+v3)." \
             || true
-          gh release upload v1.2.3 dist/*.apk --clobber
+          gh release upload v1.3.0 dist/*.apk --clobber

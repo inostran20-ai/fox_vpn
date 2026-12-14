@@ -195,39 +195,6 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun registerViaBot(rawUsername: String) {
-        val settings = _settings.value
-        val token = settings.botToken.trim()
-        val chatId = settings.adminChatId.trim()
-        if (token.isBlank() || chatId.isBlank()) {
-            notify("Укажите токен бота и chat ID администратора в настройках")
-            return
-        }
-        val username = rawUsername.trim().lstrip("@")
-        if (!Regex("^[A-Za-z0-9_]{4,32}$").matches(username)) {
-            notify("Ник в Telegram: 4-32 символа, латиница/цифры/_")
-            return
-        }
-        viewModelScope.launch {
-            val device = android.os.Build.MODEL ?: "android"
-            val text = "🔔 Заявка Fox VPN\nНик: @$username\nУстройство: $device"
-            val (sent, botUsername) = withContext(Dispatchers.IO) {
-                com.fox.vpn.net.TgBotApi.sendMessage(token, chatId, text) to
-                    runCatching { com.fox.vpn.net.TgBotApi.getMe(token).getOrThrow().username }.getOrNull()
-            }
-            sent.fold(
-                onSuccess = {
-                    updateSettings { s -> s.copy(tgUsername = username) }
-                    val hint = if (botUsername.isNullOrBlank()) "" else {
-                        "\nОткройте бота t.me/$botUsername и нажмите Start — администратор пришлёт ключ."
-                    }
-                    notify("Заявка отправлена администратору.$hint")
-                },
-                onFailure = { notify("Не удалось отправить заявку: ${it.message}") },
-            )
-        }
-    }
-
     fun importSubscriptionKey(rawKey: String) {
         val key = rawKey.trim()
         if (key.isBlank()) {
@@ -254,19 +221,4 @@ class MainViewModel : ViewModel() {
             onFailure = { notify("Некорректный ключ: ${it.message}") },
         )
     }
-
-    fun checkBot() {
-        viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                com.fox.vpn.net.TgBotApi.getMe(_settings.value.botToken.trim())
-            }
-            result.fold(
-                onSuccess = { notify("Бот подключён: @${it.username}") },
-                onFailure = { notify("Бот недоступен: ${it.message}") },
-            )
-        }
-    }
 }
-
-private fun String.lstrip(prefix: String): String =
-    if (startsWith(prefix)) drop(prefix.length) else this

@@ -85,7 +85,7 @@ fun RegistrationsScreen(viewModel: SubsViewModel) {
                 Column(Modifier.padding(20.dp)) {
                     Text("Пользователей пока нет", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Пользователь отправляет заявку в приложении Fox VPN, затем открывает вашего бота в Telegram и нажимает Start — после этого он появится здесь, и вы сможете отправить ему ключ прямо из этого приложения.",
+                        "Пользователь находит вашего бота в Telegram и нажимает Start — он появится здесь, и вы сможете отправить ему ключ прямо из этого приложения (кнопка «Выдать ключ»).",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

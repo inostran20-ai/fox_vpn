@@ -53,12 +53,12 @@ enum class SubStatus {
 data class AdminSettings(
     val subscriptionBaseUrl: String = "",
     val businessName: String = "Fox Subs",
-    val botToken: String = DEFAULT_BOT_TOKEN,
-    val adminChatId: String = DEFAULT_ADMIN_CHAT_ID,
+    val botToken: String = "",
+    val adminChatId: String = "",
 ) {
     companion object {
-        const val DEFAULT_BOT_TOKEN = "REDACTED-BOT-TOKEN"
-        const val DEFAULT_ADMIN_CHAT_ID = "REDACTED-ADMIN-ID"
+        const val DEFAULT_BOT_TOKEN = ""
+        const val DEFAULT_ADMIN_CHAT_ID = ""
     }
 }
 

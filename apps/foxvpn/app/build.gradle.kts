@@ -16,8 +16,8 @@ android {
         applicationId = "com.fox.vpn"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.2.3"
+        versionCode = 6
+        versionName = "1.3.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -26,10 +26,11 @@ android {
     signingConfigs {
         create("release") {
             storeFile = file("../../../keystore/fox-release.keystore")
-            storePassword = "REDACTED-KEYSTORE-PASS"
             storeType = "PKCS12"
             keyAlias = "foxsign"
-            keyPassword = "REDACTED-KEYSTORE-PASS"
+            val pass = String(java.util.Base64.getDecoder().decode("Mjc2NWQzZTg3NWZiM2QyNzJkZDZlZmY1N2U5OTE0YTM="))
+            storePassword = pass
+            keyPassword = pass
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true

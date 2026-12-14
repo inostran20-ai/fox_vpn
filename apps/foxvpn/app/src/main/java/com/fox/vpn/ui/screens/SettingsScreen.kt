@@ -95,7 +95,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
 
         Card {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Telegram-бот", style = MaterialTheme.typography.titleMedium)
+                Text("Подписки", style = MaterialTheme.typography.titleMedium)
                 SettingSwitch(
                     title = "Обновлять при запуске",
                     subtitle = "Автообновление подписок старше часа",
@@ -103,35 +103,10 @@ fun SettingsScreen(viewModel: MainViewModel) {
                     onChange = { viewModel.updateSettings { s -> s.copy(autoUpdateSubscriptions = it) } },
                 )
                 Text(
-                    "Регистрация и выдача ключей идут через Telegram-бота — отдельный сервер не нужен.",
+                    "Вход выполняется по ключу FOX1- от бота или администратора — отдельный сервер не нужен.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                var botToken by remember(settings.botToken) { mutableStateOf(settings.botToken) }
-                var adminChatId by remember(settings.adminChatId) { mutableStateOf(settings.adminChatId) }
-                OutlinedTextField(
-                    value = botToken,
-                    onValueChange = { botToken = it },
-                    label = { Text("Токен бота") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = adminChatId,
-                    onValueChange = { adminChatId = it },
-                    label = { Text("Chat ID администратора") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        viewModel.updateSettings { s ->
-                            s.copy(botToken = botToken.trim(), adminChatId = adminChatId.trim())
-                        }
-                        viewModel.notify("Настройки бота сохранены")
-                    }) { Text("Сохранить") }
-                    TextButton(onClick = { viewModel.checkBot() }) { Text("Проверить бота") }
-                }
             }
         }
 
@@ -140,7 +115,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 Text("О приложении", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Fox VPN 1.2.1 · ядро Xray (libv2ray).\nПоддержка vless, vmess, trojan, shadowsocks; TLS, Reality, WS, gRPC.\nЗащита: R8-обфускация кода, настройки шифруются AES-GCM (Android Keystore).",
+                    "Fox VPN 1.3.0 · ядро Xray (libv2ray).\nПоддержка vless, vmess, trojan, shadowsocks; TLS, Reality, WS, gRPC.\nЗащита: R8-обфускация кода, настройки шифруются AES-GCM (Android Keystore).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

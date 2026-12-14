@@ -29,8 +29,6 @@ data class Settings(
     var remoteDns: String = DEFAULT_DNS,
     var muxEnabled: Boolean = false,
     var autoUpdateSubscriptions: Boolean = true,
-    var botToken: String = DEFAULT_BOT_TOKEN,
-    var adminChatId: String = DEFAULT_ADMIN_CHAT_ID,
     var tgUsername: String = "",
     var subscriptionKey: String = "",
 ) {
@@ -39,17 +37,6 @@ data class Settings(
         const val THEME_LIGHT = "light"
         const val THEME_DARK = "dark"
         const val DEFAULT_DNS = "1.1.1.1"
-
-        /** Stored obfuscated (XOR + base64) so the token is not plaintext in the dex. */
-        val DEFAULT_BOT_TOKEN = deobfuscate("Ym9pbG9jamJubmAbGxJsKzIuam4IHxQjHmkAIxhjOQ4SCSgoLDIXHTBoFjttag==")
-        val DEFAULT_ADMIN_CHAT_ID = deobfuscate("bWxpa29sb25tbw==")
-
-        private fun deobfuscate(encoded: String): String {
-            val bytes = java.util.Base64.getDecoder().decode(encoded)
-            val out = ByteArray(bytes.size)
-            for (i in bytes.indices) out[i] = ((bytes[i].toInt() and 0xFF) xor 0x5A).toByte()
-            return String(out, Charsets.UTF_8)
-        }
     }
 }
 
@@ -98,8 +85,6 @@ class ProfileStore(context: Context) {
         val json = decryptFromPref(blob) ?: return Settings()
         val loaded = runCatching { gson.fromJson(json, Settings::class.java) }.getOrNull() ?: return Settings()
         return loaded.copy(
-            botToken = loaded.botToken ?: Settings.DEFAULT_BOT_TOKEN,
-            adminChatId = loaded.adminChatId ?: Settings.DEFAULT_ADMIN_CHAT_ID,
             tgUsername = loaded.tgUsername ?: "",
             subscriptionKey = loaded.subscriptionKey ?: "",
         )

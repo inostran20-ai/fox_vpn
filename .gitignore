@@ -8,3 +8,6 @@ captures/
 .externalNativeBuild/
 .cxx/
 *.apk.idsig
+bot_data.json
+__pycache__/
+*.pyc
