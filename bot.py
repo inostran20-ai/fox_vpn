@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
 """
-Fox VPN bot (Termux edition) — принимает конфигурации пользователя и
-превращает их в управляемую подписку для HAPP, V2RayTun, v2rayNG и других
-клиентов. Администратор управляет паками конфигураций и рассылает
-обновлённые подписки всем пользователям одной командой.
+Fox VPN bot — принимает конфигурации (vless/ss/vmess/trojan/hysteria2/tuic)
+и превращает их в управляемую подписку-ССЫЛКУ для HAPP, V2RayTun, v2rayNG.
+
+Без внешнего сервера: бот поднимает встроенный HTTP-сервер на этом же
+устройстве и выдаёт ссылку вида  http://127.0.0.1:8420/s/<ключ>
+Клиент (HAPP и т.п.) на том же телефоне открывает её как обычную подписку
+и умеет автообновление: содержимое по ссылке меняется, ссылка постоянна.
 
 Запуск на Termux:
-
-    pkg install python termux-api
+    pkg install python -y
     termux-wake-lock
-    BOT_TOKEN="123456:ABC..." ADMIN_ID=123456789 python3 bot.py
-
-Скорость: держится одно постоянное HTTPS-соединение с Telegram (keep-alive),
-поэтому каждый ответ быстрее на 0.3-1 с по сравнению с новым соединением
-на каждый запрос. termux-wake-lock не даёт Android усыпить бота.
+    python3 bot.py            # или main.py
 
 Команды администратора:
     /addconfig <имя>  — следующим сообщением прислать конфиги, пак станет активным
@@ -23,32 +21,86 @@ Fox VPN bot (Termux edition) — принимает конфигурации п�
     /push             — разослать всем пользователям обновлённую подписку
     /users            — список пользователей
     /send <id|@user> <текст> — написать пользователю
+    /id               — свой chat ID
 
 Команды пользователя:
-    /start, /sub      — получить свою подписку файлом
+    /start, /sub      — получить ссылку на свою подписку
+    /mylink           — ссылка на подписку
     прислать ссылки   — свои конфиги текстом -> персональная подписка
-    /help             — помощь
 """
 
 import base64
 import http.client
+import http.server
 import json
 import os
 import re
+import socketserver
 import subprocess
 import sys
+import threading
 import time
 import urllib.parse
 import uuid
 
+BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
+ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
+HTTP_PORT = int(os.environ.get("SUB_PORT", "8420"))
+PUBLIC_HOST = os.environ.get("SUB_HOST", "127.0.0.1")
+DATA_FILE = os.environ.get(
+    "BOT_DATA", os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot_data.json")
+)
+API = "api.telegram.org"
+
+if not BOT_TOKEN or not ADMIN_ID:
+    print("Задайте переменные окружения BOT_TOKEN и ADMIN_ID, например:")
+    print("  BOT_TOKEN=123:abc ADMIN_ID=7631565475 python3 bot.py")
+    sys.exit(1)
+
+
+# ---------------------------------------------------------------- data store
+
+DEFAULT_DATA = {
+    "packs": {},          # name -> {"links": [...], "added": epoch}
+    "active": "",         # активный пак
+    "users": {},          # str(chat_id) -> {..., "custom_links": [...], "key": "..."}
+    "offset": 0,
+}
+
+
+def load_data():
+    if os.path.exists(DATA_FILE):
+        try:
+            with open(DATA_FILE, "r", encoding="utf-8") as fh:
+                saved = json.load(fh)
+        except Exception as exc:
+            print("Не удалось прочитать", DATA_FILE, ":", exc)
+            saved = {}
+    else:
+        saved = {}
+    data = json.loads(json.dumps(DEFAULT_DATA))
+    data.update({k: v for k, v in saved.items() if k in DEFAULT_DATA})
+    return data
+
+
+DATA = load_data()
+DATA_LOCK = threading.Lock()
+
+
+def save_data():
+    with DATA_LOCK:
+        tmp = DATA_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(DATA, fh, ensure_ascii=False, indent=1)
+        os.replace(tmp, DATA_FILE)
+
 
 # ------------------------------------------------- встроенный конвертер
-# Копия converter.py, чтобы бот был одним автономным файлом (удобно для Termux).
 
 SUPPORTED_SCHEMES = (
     "vless://", "vmess://", "trojan://", "ss://",
     "hysteria2://", "hy2://", "hysteria://", "tuic://",
-    "socks://", "http://", "https://",
+    "socks://", "socks5://", "http://", "https://",
 )
 
 
@@ -90,50 +142,72 @@ def summarize(links):
         summary += "\nСерверы: " + ", ".join(names[:5]) + ("…" if len(names) > 5 else "")
     return summary
 
-BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
-ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
-DATA_FILE = os.environ.get("BOT_DATA", os.path.join(os.path.dirname(os.path.abspath(__file__)), "bot_data.json"))
-API = "api.telegram.org"
 
-if not BOT_TOKEN or not ADMIN_ID:
-    print("Задайте переменные окружения BOT_TOKEN и ADMIN_ID, например:")
-    print('  BOT_TOKEN="123456:ABC-DEF" ADMIN_ID=123456789 python3 bot.py')
-    sys.exit(1)
-
-
-# ---------------------------------------------------------------- data store
-
-DEFAULT_DATA = {
-    "packs": {},        # name -> {"links": [...], "added": epoch}
-    "active": "",       # активный пак
-    "users": {},        # str(chat_id) -> {..., "custom_links": [...]}
-    "offset": 0,
-}
+def links_for_key(key):
+    """Ссылки подписки по ключу: свои конфиги пользователя или активный пак."""
+    with DATA_LOCK:
+        for record in DATA["users"].values():
+            if record.get("key") == key:
+                custom = record.get("custom_links") or []
+                if custom:
+                    return custom
+                pack = DATA["packs"].get(DATA["active"])
+                if pack and pack["links"]:
+                    return pack["links"]
+                return []
+    return []
 
 
-def load_data():
-    if os.path.exists(DATA_FILE):
+# ------------------------------------------- встроенный HTTP-сервер подписок
+
+class SubHandler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def _respond(self, code, body, content_type="text/plain; charset=utf-8"):
+        self.send_response(code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Subscription-Userinfo", "upload=0; download=0; total=0; expire=0")
+        self.send_header("Profile-Update-Interval", "6")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urllib.parse.urlparse(self.path).path
+        match = re.fullmatch(r"/s/([A-Za-z0-9_-]{6,64})", path)
+        if not match:
+            self._respond(404, b"not found")
+            return
+        links = links_for_key(match.group(1))
+        if not links:
+            self._respond(404, b"subscription is empty")
+            return
+        self._respond(200, to_base64(links).encode("ascii"))
+
+
+class SubServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def start_sub_server(port):
+    for candidate in range(port, port + 20):
         try:
-            with open(DATA_FILE, "r", encoding="utf-8") as fh:
-                saved = json.load(fh)
-        except Exception as exc:
-            print("Не удалось прочитать", DATA_FILE, ":", exc)
-            saved = {}
-    else:
-        saved = {}
-    data = json.loads(json.dumps(DEFAULT_DATA))
-    data.update({k: v for k, v in saved.items() if k in DEFAULT_DATA})
-    return data
+            server = SubServer(("0.0.0.0", candidate), SubHandler)
+        except OSError:
+            continue
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        return candidate
+    return None
 
 
-DATA = load_data()
-
-
-def save_data():
-    tmp = DATA_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(DATA, fh, ensure_ascii=False, indent=1)
-    os.replace(tmp, DATA_FILE)
+def subscription_url(key, port):
+    return "http://%s:%d/s/%s" % (PUBLIC_HOST, port, key)
 
 
 # ------------------------------------------- Telegram API (keep-alive, быстро)
@@ -190,43 +264,6 @@ class TelegramApi:
         except Exception as exc:
             print("sendMessage ->", chat_id, "ошибка:", exc)
 
-    def send_document(self, chat_id, filename, content, caption=""):
-        """sendDocument с multipart/form-data поверх того же keep-alive соединения."""
-        boundary = "----FoxSub" + uuid.uuid4().hex
-        parts = [
-            ("chat_id", str(chat_id), None),
-            ("caption", caption[:1000], None),
-        ]
-        body = b""
-        for name, value, _ in parts:
-            body += (
-                "--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
-                % (boundary, name, value)
-            ).encode("utf-8")
-        body += (
-            '--%s\r\nContent-Disposition: form-data; name="document"; filename="%s"\r\n'
-            "Content-Type: text/plain\r\n\r\n" % (boundary, filename)
-        ).encode("utf-8") + content + ("\r\n--%s--\r\n" % boundary).encode("utf-8")
-        headers = {
-            "Content-Type": "multipart/form-data; boundary=%s" % boundary,
-            "Connection": "keep-alive",
-        }
-        for attempt in range(2):
-            try:
-                conn = self._connection()
-                conn.timeout = 60
-                conn.request("POST", "/bot%s/sendDocument" % self.token, body=body, headers=headers)
-                response = conn.getresponse()
-                answer = json.loads(response.read().decode("utf-8"))
-                if not answer.get("ok"):
-                    raise RuntimeError(answer.get("description", "unknown error"))
-                return answer.get("result")
-            except (http.client.HTTPException, OSError, ValueError, RuntimeError) as exc:
-                self._drop()
-                if attempt == 1:
-                    print("sendDocument ->", chat_id, "ошибка:", exc)
-        return None
-
 
 API_CLIENT = TelegramApi(BOT_TOKEN)
 
@@ -242,52 +279,39 @@ def is_admin(message):
 # ----------------------------------------------------------------- подписки
 
 SUBSCRIPTION_INSTRUCTIONS = (
-    "📱 Как добавить подписку:\n"
-    "• HAPP: Подписки → «+» → «Импорт из файла» → выберите файл (или скопируйте "
-    "содержимое и вставьте).\n"
-    "• V2RayTun: Подписки → «+» → «Вставить из буфера» (сначала откройте файл и "
-    "скопируйте текст).\n"
-    "• v2rayNG: Подписки → «+» → вставьте содержимое в поле или импортируйте файл.\n"
-    "Файл — стандартная base64-подписка, обновления приходят от бота командой /push."
+    "📱 Как добавить подписку по ссылке:\n"
+    "• HAPP: Подписки → «+» → вставить ссылку → сохранить.\n"
+    "• V2RayTun: Подписки → «+» → вставить ссылку.\n"
+    "• v2rayNG: Подписки → «+» → вставить ссылку.\n"
+    "Ссылка постоянная: содержимое обновляется автоматически, /push доставит "
+    "уведомление об обновлении.\n"
+    "⚠️ Ссылка работает, пока запущен бот на этом устройстве."
 )
 
 
-def subscription_for(record):
-    """Ссылки пользователя: свои (custom_links) или активный пак админа."""
-    custom = record.get("custom_links") or []
-    if custom:
-        return custom, "ваши конфигурации"
-    pack = DATA["packs"].get(DATA["active"])
-    if pack and pack["links"]:
-        return pack["links"], "пак «%s»" % DATA["active"]
-    return None, ""
-
-
-def deliver_subscription(chat_id, record, note=""):
-    links, source = subscription_for(record)
-    if not links:
-        send(chat_id, "Конфигурации ещё не загружены. Ожидайте — администратор скоро их добавит.")
-        return False
-    summary = summarize(links)
-    caption = "📦 Подписка Fox VPN (%s)%s\n\n%s\n\n%s" % (source, note, summary, SUBSCRIPTION_INSTRUCTIONS)
-    API_CLIENT.send_document(chat_id, "fox_subscription.txt", to_base64(links).encode("utf-8"), caption)
-    return True
+def ensure_key(record):
+    if not record.get("key"):
+        record["key"] = uuid.uuid4().hex[:16]
+    return record["key"]
 
 
 def register_user(message):
     user = message["from"]
     chat_id = str(message["chat"]["id"])
-    record = DATA["users"].setdefault(chat_id, {})
-    record.update(
-        {
-            "id": user.get("id"),
-            "username": user.get("username", ""),
-            "name": user.get("first_name", "") or user_label(user),
-            "since": record.get("since", int(time.time())),
-            "last_seen": int(time.time()),
-        }
-    )
-    return record
+    with DATA_LOCK:
+        record = DATA["users"].setdefault(chat_id, {})
+        record.update(
+            {
+                "id": user.get("id"),
+                "username": user.get("username", ""),
+                "name": " ".join(x for x in [user.get("first_name"), user.get("last_name")] if x)
+                or user_label(user),
+                "since": record.get("since", int(time.time())),
+                "last_seen": int(time.time()),
+            }
+        )
+        key = ensure_key(record)
+    return record, key
 
 
 def user_label(user):
@@ -296,44 +320,61 @@ def user_label(user):
     return "@" + username if username else (name or str(user.get("id")))
 
 
+def deliver_subscription(chat_id, record, key, note=""):
+    if record.get("custom_links"):
+        source = "ваши конфигурации"
+    elif DATA["packs"].get(DATA["active"], {}).get("links"):
+        source = "пак «%s»" % DATA["active"]
+    else:
+        send(chat_id, "Конфигурации ещё не загружены. Ожидайте — администратор скоро их добавит.")
+        return False
+    url = subscription_url(key, SUB_PORT)
+    send(
+        chat_id,
+        "🔗 Ваша подписка%s:\n%s\n\n%s" % (note, url, SUBSCRIPTION_INSTRUCTIONS),
+    )
+    return True
+
+
 # --------------------------------------------------------------- bot commands
 
-PENDING_ADD = None  # имя пака, который ждём следующим текстом от админа
+PENDING_ADD = None
 
 
 def handle_user(message, text):
     chat_id = message["chat"]["id"]
-    record = register_user(message)
-    if text in ("/start", "/sub", "/help"):
-        if deliver_subscription(chat_id, record):
+    record, key = register_user(message)
+    if text in ("/start", "/sub", "/help", "/mylink"):
+        if deliver_subscription(chat_id, record, key):
             save_data()
         return
     links = extract_links(text)
     if links:
-        record["custom_links"] = links
+        with DATA_LOCK:
+            record["custom_links"] = links
         save_data()
-        send(chat_id, "🔁 Принято: %s\nОтправляю обновлённую подписку файлом." % summarize(links))
-        deliver_subscription(chat_id, record)
+        send(chat_id, "🔁 Принято: %s\nСсылка на подписку обновлена — она та же, просто откройте "
+                      "обновление в клиенте." % summarize(links))
+        deliver_subscription(chat_id, record, key)
         if not is_admin(message):
-            send(ADMIN_ID, "🆕 %s (id %s) обновил свои конфигурации: %d шт." % (user_label(message["from"]), chat_id, len(links)))
+            send(ADMIN_ID, "🆕 %s (id %s) обновил свои конфигурации: %d шт."
+                           % (user_label(message["from"]), chat_id, len(links)))
         return
-    send(chat_id, "Отправьте /start, чтобы получить подписку, или пришлите свои конфиги текстом "
-                  "(vless://, ss://, vmess://, trojan://…)")
+    send(chat_id, "Отправьте /start, чтобы получить ссылку на подписку, или пришлите свои конфиги "
+                  "текстом (vless://, ss://, vmess://, trojan://…)")
 
 
 def handle_admin(message, text):
     global PENDING_ADD
     chat_id = message["chat"]["id"]
-    register_user(message)
+    record, key = register_user(message)
 
     if PENDING_ADD is not None:
-        import re
-
-        links = [ln.strip() for ln in re.split(r"[\r\n;]+", text) if "://" in ln]
+        links = extract_links(text)
         if links:
-            links = extract_links("\n".join(links))
-            DATA["packs"][PENDING_ADD] = {"links": links, "added": int(time.time())}
-            DATA["active"] = PENDING_ADD
+            with DATA_LOCK:
+                DATA["packs"][PENDING_ADD] = {"links": links, "added": int(time.time())}
+                DATA["active"] = PENDING_ADD
             save_data()
             send(chat_id, "✅ Пак «%s» сохранён: конфигураций %d, он теперь активный.\n"
                           "Чтобы разослать обновлённую подписку всем: /push" % (PENDING_ADD, len(links)))
@@ -363,42 +404,45 @@ def handle_admin(message, text):
             lines.append("• %s — конфигураций %d%s" % (name, len(pack["links"]), marker))
         send(chat_id, "\n".join(lines))
     elif text.startswith("/use"):
-        name = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        parts = text.split(maxsplit=1)
+        name = parts[1].strip() if len(parts) > 1 else ""
         if name in DATA["packs"]:
-            DATA["active"] = name
+            with DATA_LOCK:
+                DATA["active"] = name
             save_data()
             send(chat_id, "Активный пак: «%s». Разослать обновления всем: /push" % name)
         else:
             send(chat_id, "Такого пака нет. /packs — список.")
     elif text.startswith("/del"):
-        name = text.split(maxsplit=1)[1].strip() if len(text.split(maxsplit=1)) > 1 else ""
+        parts = text.split(maxsplit=1)
+        name = parts[1].strip() if len(parts) > 1 else ""
         if name in DATA["packs"]:
-            del DATA["packs"][name]
-            if DATA["active"] == name:
-                DATA["active"] = ""
+            with DATA_LOCK:
+                del DATA["packs"][name]
+                if DATA["active"] == name:
+                    DATA["active"] = ""
             save_data()
             send(chat_id, "Пак «%s» удалён." % name)
         else:
             send(chat_id, "Такого пака нет.")
     elif text.startswith("/push"):
         sent = 0
-        for chat_id_str, record in list(DATA["users"].items()):
-            try:
-                if deliver_subscription(int(chat_id_str), record, note=" · обновление"):
-                    sent += 1
-                    time.sleep(0.5)
-            except Exception as exc:
-                print("push ->", chat_id_str, "ошибка:", exc)
-        send(chat_id, "Обновлённая подписка отправлена: %d пользователей." % sent)
+        with DATA_LOCK:
+            snapshot = {cid: dict(rec) for cid, rec in DATA["users"].items()}
+        for chat_id_str, rec in snapshot.items():
+            if deliver_subscription(int(chat_id_str), rec, rec.get("key", ""), note=" · обновление"):
+                sent += 1
+                time.sleep(0.3)
+        send(chat_id, "Ссылки на обновлённую подписку отправлены: %d пользователей." % sent)
     elif text.startswith("/users"):
         if not DATA["users"]:
             send(chat_id, "Пользователей пока нет.")
             return
         lines = []
-        for record in DATA["users"].values():
-            when = time.strftime("%d.%m.%Y %H:%M", time.localtime(record.get("last_seen", 0)))
-            extra = " · свои конфиги" if record.get("custom_links") else ""
-            lines.append("• %s (id %s) — активность: %s%s" % (record.get("name"), record.get("id"), when, extra))
+        for rec in DATA["users"].values():
+            when = time.strftime("%d.%m.%Y %H:%M", time.localtime(rec.get("last_seen", 0)))
+            extra = " · свои конфиги" if rec.get("custom_links") else ""
+            lines.append("• %s (id %s) — активность: %s%s" % (rec.get("name"), rec.get("id"), when, extra))
         send(chat_id, "\n".join(lines))
     elif text.startswith("/send"):
         parts = text.split(maxsplit=2)
@@ -407,9 +451,9 @@ def handle_admin(message, text):
             return
         target, body = parts[1].strip().lstrip("@"), parts[2]
         chat = None
-        for record in DATA["users"].values():
-            if str(record.get("id")) == target or record.get("username") == target:
-                chat = record.get("id")
+        for rec in DATA["users"].values():
+            if str(rec.get("id")) == target or rec.get("username") == target:
+                chat = rec.get("id")
                 break
         if chat is None:
             send(chat_id, "Пользователь не найден. /users — список.")
@@ -433,14 +477,27 @@ def handle_update(update):
         handle_user(message, text)
 
 
+SUB_PORT = 0
+
+
 def main():
+    global SUB_PORT
     try:
         subprocess.run(["termux-wake-lock"], capture_output=True, timeout=5)
     except Exception:
         pass
+    SUB_PORT = start_sub_server(HTTP_PORT)
+    if SUB_PORT is None:
+        print("Не удалось занять порт %d…%d" % (HTTP_PORT, HTTP_PORT + 19))
+        sys.exit(1)
+    print("HTTP-сервер подписок: http://%s:%d/ (порт можно поменять: SUB_PORT=…)" % (PUBLIC_HOST, SUB_PORT))
     me = API_CLIENT.call("getMe", timeout=15)
     print("Бот @%s запущен. Администратор: %s. Данные: %s" % (me["username"], ADMIN_ID, DATA_FILE))
-    offset = DATA.get("offset", 0)
+    with DATA_LOCK:
+        for record in DATA["users"].values():
+            ensure_key(record)
+        offset = DATA.get("offset", 0)
+    save_data()
     while True:
         try:
             updates = API_CLIENT.call("getUpdates", timeout=35, offset=offset + 1, allowed_updates=["message"])
@@ -450,7 +507,8 @@ def main():
             continue
         for update in updates:
             offset = max(offset, update.get("update_id", offset))
-            DATA["offset"] = offset
+            with DATA_LOCK:
+                DATA["offset"] = offset
             try:
                 handle_update(update)
             except Exception as exc:
