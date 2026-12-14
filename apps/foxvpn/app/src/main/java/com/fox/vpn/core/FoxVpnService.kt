@@ -92,7 +92,7 @@ class FoxVpnService : VpnService() {
 
     private suspend fun connect(profileJson: String) = withContext(Dispatchers.IO) {
         if (stateFlow.value is VpnState.Running) stopCore()
-        stateFlow.value = VpnState.Starting
+        _stateFlow.value = VpnState.Starting
         try {
             val profile = decodeProfile(profileJson)
             val store = ProfileStore(applicationContext)
@@ -109,11 +109,11 @@ class FoxVpnService : VpnService() {
             controller = newController
             newController.startLoop(config, descriptor.detachFd())
 
-            stateFlow.value = VpnState.Running(profile)
+            _stateFlow.value = VpnState.Running(profile)
             startStatsLoop(newController)
         } catch (e: Exception) {
             Log.e(TAG, "connect failed", e)
-            stateFlow.value = VpnState.Failed(e.message ?: "unknown error")
+            _stateFlow.value = VpnState.Failed(e.message ?: "unknown error")
             stopCore()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -155,7 +155,7 @@ class FoxVpnService : VpnService() {
                     if (parsed != null) {
                         totalUp += parsed.uplinkBytes
                         totalDown += parsed.downlinkBytes
-                        statsFlow.value = TrafficStats(totalUp, totalDown)
+                        _statsFlow.value = TrafficStats(totalUp, totalDown)
                     }
                 } catch (e: Exception) {
                     Log.w(TAG, "stats poll failed", e)
@@ -188,7 +188,7 @@ class FoxVpnService : VpnService() {
     private fun stopVpn() {
         serviceScope.launch {
             stopCore()
-            stateFlow.value = VpnState.Stopped
+            _stateFlow.value = VpnState.Stopped
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
