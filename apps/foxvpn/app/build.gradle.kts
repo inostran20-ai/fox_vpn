@@ -20,6 +20,19 @@ android {
         versionName = "1.2.1"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file("keystore/fox-release.keystore")
+            storePassword = "REDACTED-KEYSTORE-PASS"
+            storeType = "PKCS12"
+            keyAlias = "foxsign"
+            keyPassword = "REDACTED-KEYSTORE-PASS"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -28,7 +41,7 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 
