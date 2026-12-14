@@ -30,15 +30,65 @@ Fox VPN bot (Termux edition) — принимает конфигурации п�
     /help             — помощь
 """
 
+import base64
 import http.client
 import json
 import os
+import re
 import subprocess
 import sys
 import time
+import urllib.parse
 import uuid
 
-from converter import extract_links, to_base64, to_plain, summarize
+
+# ------------------------------------------------- встроенный конвертер
+# Копия converter.py, чтобы бот был одним автономным файлом (удобно для Termux).
+
+SUPPORTED_SCHEMES = (
+    "vless://", "vmess://", "trojan://", "ss://",
+    "hysteria2://", "hy2://", "hysteria://", "tuic://",
+    "socks://", "http://", "https://",
+)
+
+
+def extract_links(text):
+    """Ссылки поддерживаемых протоколов из произвольного текста, без дубликатов."""
+    if not text:
+        return []
+    links, seen = [], set()
+    for candidate in re.split(r"[\s;]+", text):
+        candidate = candidate.strip().strip(",").strip('"').strip("'").strip()
+        if not candidate or "://" not in candidate:
+            continue
+        scheme = candidate.split("://", 1)[0].lower() + "://"
+        if scheme not in SUPPORTED_SCHEMES or candidate in seen:
+            continue
+        seen.add(candidate)
+        links.append(candidate)
+    return links
+
+
+def to_plain(links):
+    return "\n".join(links)
+
+
+def to_base64(links):
+    return base64.b64encode(to_plain(links).encode("utf-8")).decode("ascii")
+
+
+def summarize(links):
+    counts = {}
+    for link in links:
+        scheme = link.split("://", 1)[0].lower()
+        counts[scheme] = counts.get(scheme, 0) + 1
+    parts = ["%s: %d" % (scheme, count) for scheme, count in sorted(counts.items())]
+    names = [urllib.parse.unquote(urllib.parse.urlparse(link).fragment)[:60] for link in links]
+    names = [name for name in names if name]
+    summary = "Конфигураций: %d (%s)" % (len(links), ", ".join(parts))
+    if names:
+        summary += "\nСерверы: " + ", ".join(names[:5]) + ("…" if len(names) > 5 else "")
+    return summary
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 ADMIN_ID = int(os.environ.get("ADMIN_ID", "0"))
