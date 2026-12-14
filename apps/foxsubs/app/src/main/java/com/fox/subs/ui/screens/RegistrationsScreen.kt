@@ -136,7 +136,7 @@ private fun BotUserCard(user: BotUser, onIssue: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "ID ${user.chatId} · писал ${formatDate(user.lastSeenAt)}",
+                        "ID ${user.chatId} · писал ${formatSeenAt(user.lastSeenAt)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -286,5 +286,5 @@ private fun IssuedKeyDialog(
     )
 }
 
-private fun formatDate(epochMs: Long): String =
+private fun formatSeenAt(epochMs: Long): String =
     java.text.SimpleDateFormat("dd.MM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(epochMs))
