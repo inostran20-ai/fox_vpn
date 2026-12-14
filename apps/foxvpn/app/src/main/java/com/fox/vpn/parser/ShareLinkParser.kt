@@ -4,7 +4,8 @@ import com.fox.vpn.model.Profile
 import com.fox.vpn.model.VpnProtocol
 import com.fox.vpn.util.Base64Utils
 import java.net.URLDecoder
-import org.json.JSONObject
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 
 /**
  * Parses share links: vless://, ss://, vmess://, trojan://.
@@ -139,6 +140,9 @@ object ShareLinkParser {
         } else {
             val decoded = Base64Utils.decodeToString(withoutPlugin)
                 ?: throw IllegalArgumentException("ss: invalid base64 payload")
+            if (!decoded.contains('@')) {
+                throw IllegalArgumentException("ss: decoded payload is not user@host")
+            }
             val userinfo = decoded.substringBeforeLast('@')
             val hostPort = decoded.substringAfterLast('@')
             val (method, password) = splitMethodPassword(userinfo)
@@ -181,28 +185,27 @@ object ShareLinkParser {
         val payload = uri.removePrefix("vmess://").removePrefix("VMESS://")
         val json = Base64Utils.decodeToString(payload)
             ?: throw IllegalArgumentException("vmess: invalid base64 payload")
-        val obj = JSONObject(json)
-        val address = obj.optString("add")
-        val port = obj.optInt("port", 0).takeIf { it > 0 }
-            ?: obj.optString("port").toIntOrNull() ?: 0
+        val obj = JsonParser.parseString(json).asJsonObject
+        val address = obj.str("add")
+        val port = obj.intOr("port", 0).takeIf { it > 0 } ?: 0
         if (address.isEmpty() || port <= 0) {
             throw IllegalArgumentException("vmess: address/port missing")
         }
-        val tlsRaw = obj.optString("tls", "").lowercase()
+        val tlsRaw = obj.str("tls").lowercase()
         return Profile(
-            name = obj.optString("ps"),
+            name = obj.str("ps"),
             protocol = VpnProtocol.VMESS,
             address = address,
             port = port,
-            secret = obj.optString("id"),
-            alterId = obj.optInt("aid", 0).takeIf { it >= 0 } ?: 0,
+            secret = obj.str("id"),
+            alterId = obj.intOr("aid", 0).coerceAtLeast(0),
             security = if (tlsRaw == "tls") Profile.SECURITY_TLS else Profile.SECURITY_NONE,
-            network = obj.optString("net", Profile.NETWORK_TCP).ifBlank { Profile.NETWORK_TCP },
-            sni = obj.optString("sni", obj.optString("host", "")),
-            host = obj.optString("host", ""),
-            path = obj.optString("path", ""),
-            fingerprint = obj.optString("fp", ""),
-            method = obj.optString("scy", "auto"),
+            network = obj.str("net", Profile.NETWORK_TCP).ifBlank { Profile.NETWORK_TCP },
+            sni = obj.str("sni").ifBlank { obj.str("host") },
+            host = obj.str("host"),
+            path = obj.str("path"),
+            fingerprint = obj.str("fp"),
+            method = obj.str("scy", "auto"),
         )
     }
 
@@ -224,7 +227,10 @@ object ShareLinkParser {
             val end = trimmed.indexOf(']')
             if (end > 0) {
                 val host = trimmed.substring(1, end)
-                val port = trimmed.substringAfter(':', "443").toIntOrNull() ?: 443
+                val port = trimmed.substring(end + 1)
+                    .removePrefix(":")
+                    .substringBefore('/')
+                    .toIntOrNull() ?: 443
                 return host to port
             }
         }
@@ -242,5 +248,23 @@ object ShareLinkParser {
         URLDecoder.decode(value, Charsets.UTF_8)
     } catch (_: Exception) {
         value
+    }
+
+    private fun JsonObject.str(name: String, fallback: String = ""): String {
+        val value = get(name) ?: return fallback
+        return when {
+            value.isJsonNull -> fallback
+            value.asString.isBlank() -> fallback
+            else -> value.asString
+        }
+    }
+
+    private fun JsonObject.intOr(name: String, fallback: Int): Int {
+        val value = get(name) ?: return fallback
+        return when {
+            value.isJsonNull -> fallback
+            value.asJsonPrimitive.isNumber -> value.asInt
+            else -> value.asString.toIntOrNull() ?: fallback
+        }
     }
 }

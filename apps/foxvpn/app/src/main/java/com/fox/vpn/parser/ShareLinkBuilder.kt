@@ -4,7 +4,7 @@ import com.fox.vpn.model.Profile
 import com.fox.vpn.model.VpnProtocol
 import com.fox.vpn.util.Base64Utils
 import java.net.URLEncoder
-import org.json.JSONObject
+import com.google.gson.JsonObject
 
 /**
  * Builds share links (vless://, ss://, vmess://, trojan://) from [Profile].
@@ -75,20 +75,20 @@ object ShareLinkBuilder {
     }
 
     private fun buildVmess(p: Profile): String {
-        val obj = JSONObject()
-        obj.put("v", "2")
-        obj.put("ps", p.title)
-        obj.put("add", p.address)
-        obj.put("port", p.port.toString())
-        obj.put("id", p.secret)
-        obj.put("aid", p.alterId.toString())
-        obj.put("scy", p.method.ifBlank { "auto" })
-        obj.put("net", p.network)
-        obj.put("host", p.host)
-        obj.put("path", p.path)
-        obj.put("tls", if (p.security == Profile.SECURITY_TLS) "tls" else "")
-        obj.put("sni", p.sni)
-        obj.put("fp", p.fingerprint)
+        val obj = JsonObject()
+        obj.addProperty("v", "2")
+        obj.addProperty("ps", p.title)
+        obj.addProperty("add", p.address)
+        obj.addProperty("port", p.port.toString())
+        obj.addProperty("id", p.secret)
+        obj.addProperty("aid", p.alterId.toString())
+        obj.addProperty("scy", p.method.ifBlank { "auto" })
+        obj.addProperty("net", p.network)
+        obj.addProperty("host", p.host)
+        obj.addProperty("path", p.path)
+        obj.addProperty("tls", if (p.security == Profile.SECURITY_TLS) "tls" else "")
+        obj.addProperty("sni", p.sni)
+        obj.addProperty("fp", p.fingerprint)
         return "vmess://${Base64Utils.encodeString(obj.toString())}"
     }
 
