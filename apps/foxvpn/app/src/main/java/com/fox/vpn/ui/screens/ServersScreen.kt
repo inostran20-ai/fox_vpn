@@ -57,7 +57,6 @@ import androidx.navigation.NavHostController
 import com.fox.vpn.model.Profile
 import com.fox.vpn.parser.ShareLinkBuilder
 import com.fox.vpn.ui.Format
-import com.fox.vpn.ui.QrShowDialog
 import com.fox.vpn.vm.MainViewModel
 import kotlinx.coroutines.launch
 
