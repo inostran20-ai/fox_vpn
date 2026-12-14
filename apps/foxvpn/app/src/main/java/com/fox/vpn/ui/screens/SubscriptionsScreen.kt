@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,13 +50,14 @@ import com.fox.vpn.vm.MainViewModel
 @Composable
 fun SubscriptionsScreen(viewModel: MainViewModel) {
     val subscriptions by viewModel.subscriptions.collectAsState()
+    val groups by viewModel.groups.collectAsState()
     val settings by viewModel.settings.collectAsState()
     var addOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(onClick = { addOpen = true }) {
-                Icon(Icons.Filled.Add, contentDescription = "Добавить подписку")
+                Icon(Icons.Filled.Add, contentDescription = "Создать подписку")
             }
         },
     ) { padding ->
@@ -74,20 +78,27 @@ fun SubscriptionsScreen(viewModel: MainViewModel) {
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "Подписки по ссылке",
+                "Мои подписки",
                 style = MaterialTheme.typography.titleMedium,
                 color = HappTextDim,
             )
             Spacer(Modifier.height(8.dp))
 
-            if (subscriptions.isEmpty()) {
+            if (groups.isEmpty() && subscriptions.isEmpty()) {
                 Text(
-                    "Пока нет подписок. Вставьте ссылку от поставщика или используйте ключ выше.",
+                    "Подписок нет. Войдите по ключу выше, добавьте ссылку от поставщика или создайте подписку из своих серверов (+).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = HappTextDim,
                 )
             }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(groups, key = { it.id }) { group ->
+                    GroupCard(
+                        group = group,
+                        serverCount = group.profileIds.size,
+                        onDelete = { viewModel.deleteGroup(group) },
+                    )
+                }
                 items(subscriptions, key = { it.id }) { sub ->
                     SubscriptionCard(
                         subscription = sub,
@@ -101,40 +112,125 @@ fun SubscriptionsScreen(viewModel: MainViewModel) {
     }
 
     if (addOpen) {
-        var name by remember { mutableStateOf("") }
-        var url by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { addOpen = false },
-            title = { Text("Новая подписка") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("Название") },
-                        singleLine = true,
+        CreateSubscriptionDialog(
+            viewModel = viewModel,
+            onDismiss = { addOpen = false },
+        )
+    }
+}
+
+@Composable
+private fun CreateSubscriptionDialog(viewModel: MainViewModel, onDismiss: () -> Unit) {
+    val profiles by viewModel.profiles.collectAsState()
+    var mode by remember { mutableStateOf("servers") }
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(setOf<String>()) }
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Новая подписка") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(
+                        selected = mode == "servers",
+                        onClick = { mode = "servers" },
+                        label = { Text("Из серверов") },
                     )
+                    FilterChip(
+                        selected = mode == "url",
+                        onClick = { mode = "url" },
+                        label = { Text("По ссылке") },
+                    )
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Название") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (mode == "servers") {
+                    if (profiles.isEmpty()) {
+                        Text(
+                            "Сначала войдите по ключу или добавьте серверы вручную.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HappTextDim,
+                        )
+                    }
+                    LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp)) {
+                        items(profiles, key = { it.id }) { profile ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Checkbox(
+                                    checked = profile.id in selected,
+                                    onCheckedChange = {
+                                        selected = if (it) selected + profile.id else selected - profile.id
+                                    },
+                                )
+                                Text(profile.title, maxLines = 1, modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                } else {
                     OutlinedTextField(
                         value = url,
                         onValueChange = { url = it },
                         label = { Text("URL подписки") },
                         singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        addOpen = false
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (mode == "servers") {
+                        viewModel.createGroup(name, selected.toList())
+                    } else {
                         viewModel.addSubscription(name, url.trim())
-                    },
-                    enabled = url.isNotBlank(),
-                ) { Text("Добавить") }
-            },
-            dismissButton = {
-                TextButton(onClick = { addOpen = false }) { Text("Отмена") }
-            },
-        )
+                    }
+                    onDismiss()
+                },
+                enabled = if (mode == "servers") selected.isNotEmpty() else url.isNotBlank(),
+            ) { Text("Создать") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Отмена") }
+        },
+    )
+}
+
+@Composable
+private fun GroupCard(
+    group: com.fox.vpn.store.ServerGroup,
+    serverCount: Int,
+    onDelete: () -> Unit,
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        group.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        "Локальная подписка · серверов: $serverCount",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HappTextDim,
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
     }
 }
 

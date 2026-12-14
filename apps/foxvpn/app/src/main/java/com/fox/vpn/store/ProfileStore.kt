@@ -23,6 +23,14 @@ data class Subscription(
     var lastCount: Int = 0,
 )
 
+/** A named group of servers created inside the app (HAPP-style subscription). */
+data class ServerGroup(
+    val id: String,
+    val name: String,
+    val profileIds: List<String>,
+    val createdAt: Long,
+)
+
 data class Settings(
     var themeMode: String = THEME_DARK,
     var allowInsecure: Boolean = false,
@@ -56,6 +64,7 @@ class ProfileStore(context: Context) {
 
     private val profilesKey = "profiles"
     private val subsKey = "subscriptions"
+    private val groupsKey = "server_groups"
     private val settingsKey = "settings"
     private val activeKey = "active_profile_id"
 
@@ -79,6 +88,20 @@ class ProfileStore(context: Context) {
         readList(subsKey, object : TypeToken<List<Subscription>>() {}.type)
 
     fun saveSubscriptions(subs: List<Subscription>) = writeList(subsKey, subs)
+
+    fun loadGroups(): List<ServerGroup> =
+        readList(groupsKey, object : TypeToken<List<ServerGroup>>() {}.type)
+
+    fun saveGroups(groups: List<ServerGroup>) = writeList(groupsKey, groups)
+
+    fun upsertGroup(group: ServerGroup) {
+        val groups = loadGroups().toMutableList()
+        val index = groups.indexOfFirst { it.id == group.id }
+        if (index >= 0) groups[index] = group else groups.add(0, group)
+        saveGroups(groups)
+    }
+
+    fun deleteGroup(id: String) = saveGroups(loadGroups().filterNot { it.id == id })
 
     fun loadSettings(): Settings {
         val blob = prefs.getString(settingsKey, null) ?: return Settings()

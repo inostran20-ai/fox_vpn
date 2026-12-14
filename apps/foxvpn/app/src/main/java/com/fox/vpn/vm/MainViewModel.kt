@@ -32,6 +32,9 @@ class MainViewModel : ViewModel() {
     private val _subscriptions = MutableStateFlow(store.loadSubscriptions())
     val subscriptions: StateFlow<List<Subscription>> = _subscriptions.asStateFlow()
 
+    private val _groups = MutableStateFlow(store.loadGroups())
+    val groups: StateFlow<List<ServerGroup>> = _groups.asStateFlow()
+
     private val _activeId = MutableStateFlow(store.getActiveProfileId())
     val activeId: StateFlow<String?> = _activeId.asStateFlow()
 
@@ -113,6 +116,29 @@ class MainViewModel : ViewModel() {
         store.upsertProfile(profile)
         _profiles.value = store.loadProfiles()
         notify("Сохранено")
+    }
+
+    fun createGroup(name: String, profileIds: List<String>) {
+        if (profileIds.isEmpty()) {
+            notify("Выберите хотя бы один сервер")
+            return
+        }
+        store.upsertGroup(
+            com.fox.vpn.store.ServerGroup(
+                id = java.util.UUID.randomUUID().toString(),
+                name = name.ifBlank { "Подписка" },
+                profileIds = profileIds,
+                createdAt = System.currentTimeMillis(),
+            )
+        )
+        _groups.value = store.loadGroups()
+        notify("Подписка «${name.ifBlank { "Подписка" }}»: серверов ${profileIds.size}")
+    }
+
+    fun deleteGroup(group: com.fox.vpn.store.ServerGroup) {
+        store.deleteGroup(group.id)
+        _groups.value = store.loadGroups()
+        notify("Подписка «${group.name}» удалена")
     }
 
     fun getProfile(id: String): Profile? = _profiles.value.firstOrNull { it.id == id }

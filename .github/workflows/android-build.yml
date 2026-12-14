@@ -32,32 +32,23 @@ jobs:
         working-directory: apps/foxvpn
         run: ./gradlew :app:testDebugUnitTest --no-daemon
 
-      - name: Build Fox Subs (release APK)
-        working-directory: apps/foxsubs
-        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
-
-      - name: Fox Subs unit tests
-        working-directory: apps/foxsubs
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
-
       - name: Collect APKs
         run: |
           mkdir -p dist
-          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.3.0-release.apk
-          cp apps/foxsubs/app/build/outputs/apk/release/app-release.apk dist/FoxSubs-1.3.0-release.apk
+          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.4.0-release.apk
           ls -la dist
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.3.0 dist/*.apk \
-            --title "Fox VPN + Fox Subs v1.3.0 — вход по ключу от бота" \
-            --notes "Новая схема: ключ подписки выдаёт Telegram-бот (bot/bot.py в репозитории).
+          gh release create v1.4.0 dist/*.apk \
+            --title "Fox VPN v1.4.0 — вход по ключу от бота, подписки в стиле HAPP" \
+            --notes "Единое приложение + Telegram-бот (админ-приложение удалено).
 
-          - Fox VPN 1.3.0: вход по ключу FOX1- — конфигурации (vless/ss/vmess/trojan) зашиты внутрь ключа и расшифровываются локально. Из клиента убраны токен бота и чат-ID — секретов в приложении нет.
-          - Fox Subs 1.3.0: админ-приложение (планы, клиенты, серверы, отправка ключей ботом); токен бота вписывается в настройках, в коде не хранится.
-          - bot/bot.py: полноценный бот на чистом Python — хранит готовые конфиги (/addconfig), выдаёт персональные ключи по /start, ведёт список пользователей.
-          - Все сборки подписаны постоянным release-ключом (v1+v2+v3)." \
+          - Вход в приложение по ключу, который выдаёт бот (bot/bot.py): конфигурации (vless/ss/vmess/trojan) зашиты в ключ и расшифровываются локально.
+          - Создание подписок прямо в приложении в стиле HAPP: выберите серверы — получится локальная подписка; также поддержаны подписки по URL.
+          - Ключи выдаёт только бот: /start пользователю, /addconfig — администратор загружает готовые конфиги.
+          - Подписан постоянным release-ключом, R8-обфускация, настройки шифруются (Android Keystore)." \
             || true
-          gh release upload v1.3.0 dist/*.apk --clobber
+          gh release upload v1.4.0 dist/*.apk --clobber
