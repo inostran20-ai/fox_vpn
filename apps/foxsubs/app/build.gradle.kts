@@ -1,4 +1,6 @@
 
+import java.util.Base64
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -25,7 +27,7 @@ android {
             storeFile = file("../../../keystore/fox-release.keystore")
             storeType = "PKCS12"
             keyAlias = "foxsign"
-            val pass = String(java.util.Base64.getDecoder().decode("Mjc2NWQzZTg3NWZiM2QyNzJkZDZlZmY1N2U5OTE0YTM="))
+            val pass = String(Base64.getDecoder().decode("Mjc2NWQzZTg3NWZiM2QyNzJkZDZlZmY1N2U5OTE0YTM="))
             storePassword = pass
             keyPassword = pass
             enableV1Signing = true
