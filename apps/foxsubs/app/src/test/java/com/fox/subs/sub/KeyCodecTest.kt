@@ -8,7 +8,7 @@ class KeyCodecTest {
 
     private val payload = listOf(
         "vless://11111111-2222-3333-4444-555555555555@example1.com:443?encryption=none&type=ws&path=%2Ftestpath%2Fgb1&host=example2.com&security=tls&sni=example2.com&fp=ios#GB-London-01",
-        "ss://YmFzZTY0LWZha2UtY3JlZGVudGlhbHMtZm9yLXRlc3RzLW9ubHk=@203.0.113.11:443#DE-Frankfurt",
+        "ss://MjAyMi1ibGFrZTMtY2hhY2hhMjAtcG9seTEzMDU6RmFrZUtleUZvclRlc3RzT25seT09@203.0.113.11:443#DE-Frankfurt",
     ).joinToString("; ")
 
     @Test

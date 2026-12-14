@@ -32,7 +32,7 @@ class ShareLinkParserTest {
 
     @Test
     fun parsesShadowsocksSample() {
-        val uri = "ss://YmFzZTY0LWZha2UtY3JlZGVudGlhbHMtZm9yLXRlc3RzLW9ubHk=@203.0.113.11:443" +
+        val uri = "ss://MjAyMi1ibGFrZTMtY2hhY2hhMjAtcG9seTEzMDU6RmFrZUtleUZvclRlc3RzT25seT09@203.0.113.11:443" +
             "#%F0%9F%87%A9%F0%9F%87%AA%20Germany%20%C2%B7%20Frankfurt%20%40configwireguard"
         val profile = ShareLinkParser.parse(uri)
         assertNotNull(profile)
@@ -41,7 +41,7 @@ class ShareLinkParserTest {
         assertEquals(443, profile.port)
         assertEquals("2022-blake3-chacha20-poly1305", profile.method)
         assertEquals(
-            "Cg2Dw4OhdBZhqbeO9ZTA3g/Gk/AvsrYZGhAJeGnQIx4=",
+            "FakeKeyForTestsOnly==",
             profile.secret,
         )
         assertEquals("🇩🇪", profile.flagEmoji)
