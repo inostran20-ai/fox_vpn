@@ -99,7 +99,7 @@ class ProfileStore(context: Context) {
     fun exportProfilesJson(): String = gson.toJson(loadProfiles())
 
     fun exportSubscriptionsBase64(): String =
-        Base64Utils.encodeString(exportProfilesJson().toByteArray(Charsets.UTF_8))
+        Base64Utils.encode(exportProfilesJson().toByteArray(Charsets.UTF_8))
 
     private fun <T> readList(key: String, type: java.lang.reflect.Type): List<T> {
         val json = prefs.getString(key, null) ?: return emptyList()

@@ -8,6 +8,7 @@ kotlinxCoroutines = "1.11.0"
 composeBom = "2026.12.00"
 camerax = "1.6.2"
 zxing = "3.5.4"
+navigation = "2.9.0"
 gson = "2.15.0"
 desugarJdkLibs = "2.1.5"
 junit = "4.13.2"
@@ -22,6 +23,7 @@ lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-ru
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 core = { group = "com.google.zxing", name = "core", version.ref = "zxing" }
+androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 camerax-core = { group = "androidx.camera", name = "camera-core", version.ref = "camerax" }
 camerax-camera2 = { group = "androidx.camera", name = "camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }

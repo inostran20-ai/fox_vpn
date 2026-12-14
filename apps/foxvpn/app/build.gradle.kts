@@ -72,6 +72,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.gson)
     implementation(libs.core)
+    implementation(libs.androidx.navigation.compose)
 
     implementation(libs.camerax.core)
     implementation(libs.camerax.camera2)
