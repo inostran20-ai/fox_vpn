@@ -22,7 +22,7 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = rootProject.file("keystore/fox-release.keystore")
+            storeFile = file("../../../keystore/fox-release.keystore")
             storePassword = "REDACTED-KEYSTORE-PASS"
             storeType = "PKCS12"
             keyAlias = "foxsign"
