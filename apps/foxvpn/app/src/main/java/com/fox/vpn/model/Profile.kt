@@ -77,10 +77,19 @@ object FlagEmoji {
     )
 
     fun fromName(name: String): String {
+        fromFlagEmoji(name)?.let { return it }
         val lower = name.lowercase()
         for ((flag, keywords) in COUNTRIES) {
             if (keywords.any { lower.contains(it) }) return flag
         }
         return "🦊"
+    }
+
+    /** Uses a leading regional-indicator pair (a real flag emoji) as-is. */
+    private fun fromFlagEmoji(name: String): String? {
+        if (name.length < 4) return null
+        val isFlag = name[0] == '\uD83C' && name[1] in '\uDDE6'..'\uDDFF' &&
+            name[2] == '\uD83C' && name[3] in '\uDDE6'..'\uDDFF'
+        return if (isFlag) name.take(4) else null
     }
 }

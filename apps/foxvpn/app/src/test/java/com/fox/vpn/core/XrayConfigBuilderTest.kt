@@ -82,7 +82,7 @@ class XrayConfigBuilderTest {
             secret = "id",
         )
         val root = buildFor(profile)
-        val rules = root.getAsJsonArray("routing").asJsonObject.getAsJsonArray("rules")
+        val rules = root.getAsJsonObject("routing").getAsJsonArray("rules")
         val direct = rules.first { it.asJsonObject.get("outboundTag")?.asString == "direct" }.asJsonObject
         val ips = direct.getAsJsonArray("ip").map { it.asString }
         assertTrue(ips.contains("192.168.0.0/16"))
