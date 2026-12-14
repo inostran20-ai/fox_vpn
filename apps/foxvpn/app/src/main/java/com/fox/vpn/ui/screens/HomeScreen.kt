@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.fox.vpn.core.FoxVpnService
+import com.fox.vpn.core.TrafficStats
 import com.fox.vpn.core.VpnState
 import com.fox.vpn.model.Profile
 import com.fox.vpn.ui.Format
@@ -153,7 +154,7 @@ fun HomeScreen(navController: NavHostController, viewModel: MainViewModel) {
 private fun HeroCard(
     state: VpnState,
     profile: Profile?,
-    stats: FoxVpnService.TrafficStats,
+    stats: TrafficStats,
     onToggle: () -> Unit,
 ) {
     val connected = state is VpnState.Running
