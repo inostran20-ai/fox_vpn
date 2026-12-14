@@ -140,7 +140,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
                 Text("О приложении", style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Fox VPN 1.0.0 · ядро Xray (libv2ray).\nПоддержка vless, vmess, trojan, shadowsocks; TLS, Reality, WS, gRPC.",
+                    "Fox VPN 1.2.1 · ядро Xray (libv2ray).\nПоддержка vless, vmess, trojan, shadowsocks; TLS, Reality, WS, gRPC.\nЗащита: R8-обфускация кода, настройки шифруются AES-GCM (Android Keystore).",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
