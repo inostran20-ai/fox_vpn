@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="app_name">Fox VPN</string>
-    <string name="notif_connected">Fox VPN подключён</string>
-    <string name="notif_channel">Состояние VPN</string>
-</resources>

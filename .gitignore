@@ -1,13 +1,4 @@
-*.iml
-.gradle/
-local.properties
-.idea/
-.DS_Store
-build/
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk.idsig
 bot_data.json
+bot_data.json.tmp
 __pycache__/
 *.pyc
