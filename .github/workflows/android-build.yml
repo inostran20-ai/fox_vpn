@@ -43,7 +43,7 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p dist
-          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.2.1-release.apk
+          cp apps/foxvpn/app/build/outputs/apk/release/app-release.apk dist/FoxVPN-1.2.3-release.apk
           cp apps/foxsubs/app/build/outputs/apk/release/app-release.apk dist/FoxSubs-1.2.1-release.apk
           ls -la dist
 
@@ -51,15 +51,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v1.2.2 dist/*.apk \
-            --title "Fox VPN + Fox Subs v1.2.2 — постоянная release-подпись" \
-            --notes "Оба приложения теперь подписаны постоянным release-ключом (v1+v2+v3 схемы подписи).
+          gh release create v1.2.3 dist/*.apk \
+            --title "Fox VPN v1.2.3 — APK вдвое меньше (легче качать с мобильного интернета)" \
+            --notes "Fox VPN 1.2.3:
+          - Xray-ядро теперь только под реальные телефоны (arm64-v8a + armeabi-v7a), убраны x86/x86_64 (они нужны лишь эмуляторам).
+          - APK: ~38 МБ вместо 61 МБ — качается быстрее и не обрывается на мобильном интернете.
 
-          - Исправлена установка FoxSubs: раньше debug-APK содержал только v2-подпись, и часть антивирусов сообщала «сертификат не найден». Теперь в APK есть полноценный сертификат.
-          - Подпись стабильна между релизами: обновления устанавливаются поверх, не удаляя данные.
-          - Fox VPN 1.2.1 — без изменений кода (переподписан тем же ключом).
-          - Fox Subs 1.2.1 — release-сборка без debuggable.
-
-          ВАЖНО: перед установкой удалите старую версию FoxSubs — подпись сменилась с отладочной на release." \
+          FoxSubs 1.2.1 — без изменений (переподписан тем же release-ключом)." \
             || true
-          gh release upload v1.2.2 dist/*.apk --clobber
+          gh release upload v1.2.3 dist/*.apk --clobber
