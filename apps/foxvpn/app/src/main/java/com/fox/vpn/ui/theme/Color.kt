@@ -2,19 +2,30 @@ package com.fox.vpn.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val FoxOrange = Color(0xFFFF6B35)
-val FoxOrangeDark = Color(0xFFE0511B)
-val FoxCoral = Color(0xFFFF9A6C)
-val FoxTeal = Color(0xFF00A896)
-val FoxTealDark = Color(0xFF028090)
-val FoxCream = Color(0xFFF7F4EF)
-val FoxWhite = Color(0xFFFFFFFF)
-val FoxInk = Color(0xFF23272F)
-val FoxGray = Color(0xFF8A8F98)
-val FoxGreen = Color(0xFF2EC4B6)
-val FoxRed = Color(0xFFE63946)
+// HAPP-inspired dark palette
+val HappBackground = Color(0xFF0B0E15)
+val HappSurface = Color(0xFF161B26)
+val HappSurfaceHigh = Color(0xFF1E2532)
+val HappViolet = Color(0xFF7C5CFF)
+val HappBlue = Color(0xFF4D7CFE)
+val HappMint = Color(0xFF2BD9C0)
+val HappRed = Color(0xFFFF5C6C)
+val HappText = Color(0xFFF2F4FA)
+val HappTextDim = Color(0xFF8B93A7)
 
-val FoxOrangeDim = Color(0xFF7A3A1F)
-val FoxDarkSurface = Color(0xFF1E2128)
-val FoxDarkBackground = Color(0xFF14161B)
-val FoxDarkCard = Color(0xFF262A33)
+val FoxOrange = HappViolet
+val FoxOrangeDark = HappBlue
+val FoxCoral = HappMint
+val FoxTeal = HappMint
+val FoxTealDark = Color(0xFF14907E)
+val FoxCream = HappBackground
+val FoxWhite = HappText
+val FoxInk = HappText
+val FoxGray = HappTextDim
+val FoxGreen = HappMint
+val FoxRed = HappRed
+
+val FoxOrangeDim = Color(0xFF3A3357)
+val FoxDarkSurface = HappSurface
+val FoxDarkBackground = HappBackground
+val FoxDarkCard = HappSurface

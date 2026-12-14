@@ -85,6 +85,17 @@ class ShareLinkParserTest {
     }
 
     @Test
+    fun parsesSemicolonSeparatedSubscription() {
+        val payload = "vless://uuid-1@1.2.3.4:39200?security=tls&type=ws#S1; " +
+            "vless://FakeUser_FakePass@5.6.7.8:443?security=tls&fp=chrome#S2"
+        val profiles = ShareLinkParser.parseMultiple(payload)
+        assertEquals(2, profiles.size)
+        assertEquals("1.2.3.4", profiles[0].address)
+        assertEquals("5.6.7.8", profiles[1].address)
+        assertEquals("FakeUser_FakePass", profiles[1].secret)
+    }
+
+    @Test
     fun parsesBase64SubscriptionPayload() {
         val payload = "vless://id-1@a.com:443?security=tls&type=ws#One"
         val encoded = java.util.Base64.getEncoder()

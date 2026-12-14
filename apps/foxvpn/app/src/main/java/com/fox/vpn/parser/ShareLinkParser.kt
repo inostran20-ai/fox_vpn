@@ -36,17 +36,14 @@ object ShareLinkParser {
 
     fun parseMultiple(raw: String): List<Profile> {
         val results = mutableListOf<Profile>()
-        val candidates = mutableListOf<String>()
 
         val decodedBulk = Base64Utils.decodeToString(raw.trim())
         val text = decodedBulk?.takeIf { looksLikeShareList(it) } ?: raw
-        for (line in text.lineSequence()) {
-            val trimmed = line.trim()
-            if (trimmed.isEmpty()) continue
-            if (SUPPORTED_SCHEMES.any { trimmed.lowercase().startsWith("$it://") }) {
-                candidates.add(trimmed)
-            }
-        }
+        // Subscriptions may separate configs with newlines or semicolons:
+        // "vless://...; vless://..." (FoxSubs issues keys in this format).
+        val candidates = text.split(Regex("[\\r\\n;]+"))
+            .map { it.trim() }
+            .filter { SUPPORTED_SCHEMES.any { s -> it.lowercase().startsWith("$s://") } }
         if (candidates.isEmpty()) {
             parse(raw)?.let { results.add(it) }
             return results

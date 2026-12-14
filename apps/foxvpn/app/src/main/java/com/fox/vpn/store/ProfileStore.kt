@@ -17,11 +17,14 @@ data class Subscription(
 )
 
 data class Settings(
-    var themeMode: String = THEME_SYSTEM,
+    var themeMode: String = THEME_DARK,
     var allowInsecure: Boolean = false,
     var remoteDns: String = DEFAULT_DNS,
     var muxEnabled: Boolean = false,
     var autoUpdateSubscriptions: Boolean = true,
+    var serverBaseUrl: String = "",
+    var tgUsername: String = "",
+    var subscriptionKey: String = "",
 ) {
     companion object {
         const val THEME_SYSTEM = "system"

@@ -33,6 +33,8 @@ fun SettingsScreen(navController: NavHostController, viewModel: SubsViewModel) {
     val settings by viewModel.settings.collectAsState()
     var baseUrl by remember(settings.subscriptionBaseUrl) { mutableStateOf(settings.subscriptionBaseUrl) }
     var businessName by remember(settings.businessName) { mutableStateOf(settings.businessName) }
+    var serverUrl by remember(settings.serverBaseUrl) { mutableStateOf(settings.serverBaseUrl) }
+    var token by remember(settings.adminToken) { mutableStateOf(settings.adminToken) }
     var exportOpen by remember { mutableStateOf(false) }
     var importOpen by remember { mutableStateOf(false) }
     var exportText by remember { mutableStateOf("") }
@@ -84,6 +86,38 @@ fun SettingsScreen(navController: NavHostController, viewModel: SubsViewModel) {
                     }
                     viewModel.notify("Сохранено")
                 }) { Text("Сохранить") }
+            }
+        }
+
+        Card {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Сервер заявок и ключей", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Адрес запущенного server/app.py и админ-токен (FOX_ADMIN_TOKEN). По этому адресу приложение получает заявки и выдаёт ключи.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = { serverUrl = it },
+                    label = { Text("Адрес сервера (http://1.2.3.4:8080)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    label = { Text("Админ-токен (X-Admin-Token)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = {
+                    viewModel.saveSettings { s ->
+                        s.copy(serverBaseUrl = serverUrl.trim(), adminToken = token.trim())
+                    }
+                    viewModel.notify("Сохранено")
+                    viewModel.refreshRegistrations()
+                }) { Text("Сохранить и проверить") }
             }
         }
 
