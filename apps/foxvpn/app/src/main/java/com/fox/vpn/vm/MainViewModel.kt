@@ -195,11 +195,12 @@ class MainViewModel : ViewModel() {
         }
     }
 
-    fun registerOnServer(rawUsername: String) {
+    fun registerViaBot(rawUsername: String) {
         val settings = _settings.value
-        val server = com.fox.vpn.net.FoxApi.normalizeServer(settings.serverBaseUrl)
-        if (server.isBlank()) {
-            notify("Укажите адрес сервера в настройках")
+        val token = settings.botToken.trim()
+        val chatId = settings.adminChatId.trim()
+        if (token.isBlank() || chatId.isBlank()) {
+            notify("Укажите токен бота и chat ID администратора в настройках")
             return
         }
         val username = rawUsername.trim().lstrip("@")
@@ -209,56 +210,59 @@ class MainViewModel : ViewModel() {
         }
         viewModelScope.launch {
             val device = android.os.Build.MODEL ?: "android"
-            val result = withContext(Dispatchers.IO) {
-                com.fox.vpn.net.FoxApi.register(server, username, device)
+            val text = "🔔 Заявка Fox VPN\nНик: @$username\nУстройство: $device"
+            val (sent, botUsername) = withContext(Dispatchers.IO) {
+                com.fox.vpn.net.TgBotApi.sendMessage(token, chatId, text) to
+                    runCatching { com.fox.vpn.net.TgBotApi.getMe(token).getOrThrow().username }.getOrNull()
             }
-            result.fold(
+            sent.fold(
                 onSuccess = {
                     updateSettings { s -> s.copy(tgUsername = username) }
-                    notify("Заявка отправлена: @$username. Ключ пришлёт администратор в Telegram.")
+                    val hint = if (botUsername.isNullOrBlank()) "" else {
+                        "\nОткройте бота t.me/$botUsername и нажмите Start — администратор пришлёт ключ."
+                    }
+                    notify("Заявка отправлена администратору.$hint")
                 },
                 onFailure = { notify("Не удалось отправить заявку: ${it.message}") },
             )
         }
     }
 
-    fun loadSubscriptionByKey(rawKey: String) {
-        val settings = _settings.value
-        val server = com.fox.vpn.net.FoxApi.normalizeServer(settings.serverBaseUrl)
-        val key = rawKey.trim().uppercase()
-        if (server.isBlank()) {
-            notify("Укажите адрес сервера в настройках")
-            return
-        }
+    fun importSubscriptionKey(rawKey: String) {
+        val key = rawKey.trim()
         if (key.isBlank()) {
             notify("Введите ключ")
             return
         }
+        val decoded = com.fox.vpn.sub.KeyCodec.decode(key)
+        decoded.fold(
+            onSuccess = { decodedKey ->
+                if (decodedKey.payload.isBlank()) {
+                    notify("Ключ не содержит конфигураций")
+                    return
+                }
+                val count = ShareLinkParser.parseMultiple(decodedKey.payload).size
+                addFromText(decodedKey.payload, source = "key:${decodedKey.name}")
+                updateSettings { s -> s.copy(subscriptionKey = key) }
+                val expiry = if (decodedKey.expiresAt > 0) {
+                    val date = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+                        .format(java.util.Date(decodedKey.expiresAt))
+                    " · действует до $date"
+                } else ""
+                notify(if (count > 0) "Подписка «${decodedKey.name}»: серверов $count$expiry" else "Ключ не содержит конфигураций")
+            },
+            onFailure = { notify("Некорректный ключ: ${it.message}") },
+        )
+    }
+
+    fun checkBot() {
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                com.fox.vpn.net.FoxApi.fetchSubscriptionByKey(server, key)
+                com.fox.vpn.net.TgBotApi.getMe(_settings.value.botToken.trim())
             }
             result.fold(
-                onSuccess = { payload ->
-                    addFromText(payload, source = "$server/sub/$key")
-                    updateSettings { s -> s.copy(subscriptionKey = key) }
-                    val exists = _subscriptions.value.any { it.url == "$server/sub/$key" }
-                    if (!exists) {
-                        val subs = _subscriptions.value.toMutableList()
-                        subs.add(
-                            Subscription(
-                                id = java.util.UUID.randomUUID().toString(),
-                                name = "Ключ $key",
-                                url = "$server/sub/$key",
-                                addedAt = System.currentTimeMillis(),
-                            )
-                        )
-                        store.saveSubscriptions(subs)
-                        _subscriptions.value = subs
-                    }
-                    notify("Подписка по ключу $key загружена")
-                },
-                onFailure = { notify("Ключ не найден или сервер недоступен: ${it.message}") },
+                onSuccess = { notify("Бот подключён: @${it.username}") },
+                onFailure = { notify("Бот недоступен: ${it.message}") },
             )
         }
     }

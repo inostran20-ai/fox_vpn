@@ -5,13 +5,14 @@ import androidx.lifecycle.viewModelScope
 import com.fox.subs.SubsApp
 import com.fox.subs.logic.SubscriptionLogic
 import com.fox.subs.model.AdminSettings
+import com.fox.subs.model.BotUser
 import com.fox.subs.model.Client
 import com.fox.subs.model.Plan
-import com.fox.subs.model.Registration
 import com.fox.subs.model.ServerConfig
 import com.fox.subs.model.SubStatus
 import com.fox.subs.model.Subscription
-import com.fox.subs.net.AdminApi
+import com.fox.subs.net.BotApi
+import com.fox.subs.sub.KeyCodec
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,8 +39,13 @@ class SubsViewModel : ViewModel() {
     private val _settings = MutableStateFlow(store.loadSettings())
     val settings: StateFlow<AdminSettings> = _settings.asStateFlow()
 
-    private val _registrations = MutableStateFlow<List<Registration>>(emptyList())
-    val registrations: StateFlow<List<Registration>> = _registrations.asStateFlow()
+    private val _botUsers = MutableStateFlow(store.loadBotUsers())
+    val botUsers: StateFlow<List<BotUser>> = _botUsers.asStateFlow()
+
+    private val _botStatus = MutableStateFlow("")
+    val botStatus: StateFlow<String> = _botStatus.asStateFlow()
+
+    private var lastUpdateId: Long = store.loadBotOffset()
 
     private val _snackbar = MutableStateFlow<String?>(null)
     val snackbar: StateFlow<String?> = _snackbar.asStateFlow()
@@ -191,32 +197,75 @@ class SubsViewModel : ViewModel() {
         return ok
     }
 
-    fun refreshRegistrations() {
-        val settings = _settings.value
-        val server = AdminApi.normalizeServer(settings.serverBaseUrl)
-        if (server.isBlank()) {
-            notify("Укажите адрес сервера в настройках")
-            return
-        }
+    fun refreshBotStatus() {
+        val token = _settings.value.botToken.trim()
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                AdminApi.fetchRegistrations(server, settings.adminToken)
-            }
+            val result = withContext(Dispatchers.IO) { BotApi.getMe(token) }
             result.fold(
-                onSuccess = { _registrations.value = it },
-                onFailure = { notify("Не удалось получить заявки: ${it.message}") },
+                onSuccess = { _botStatus.value = "Бот @${it.username} подключён" },
+                onFailure = { _botStatus.value = "Бот не подключён: ${it.message}" },
             )
         }
     }
 
+    /**
+     * One long-polling cycle: blocks up to ~30 s waiting for bot messages.
+     * Returns false when nothing was received (callers back off).
+     */
+    suspend fun pollBotUpdates(): Boolean {
+        val token = _settings.value.botToken.trim()
+        if (token.isBlank()) {
+            _botStatus.value = "Укажите токен бота в настройках"
+            return false
+        }
+        val result = withContext(Dispatchers.IO) {
+            BotApi.getUpdates(token, lastUpdateId + 1, timeoutSec = 25)
+        }
+        return result.fold(
+            onSuccess = { updates ->
+                if (updates.isEmpty()) return true
+                val users = _botUsers.value.associateBy { it.chatId }.toMutableMap()
+                var maxId = lastUpdateId
+                for (update in updates) {
+                    if (update.update_id > maxId) maxId = update.update_id
+                    val message = update.message ?: continue
+                    val from = message.from ?: continue
+                    if (from.is_bot) continue
+                    val text = message.text ?: ""
+                    users[from.id] = BotUser(
+                        chatId = from.id,
+                        username = from.username ?: "",
+                        firstName = from.first_name ?: "",
+                        lastName = from.last_name ?: "",
+                        lastText = text,
+                        lastSeenAt = message.date * 1000L,
+                    )
+                }
+                lastUpdateId = maxId
+                store.saveBotOffset(maxId)
+                val sorted = users.values.sortedByDescending { it.lastSeenAt }
+                store.saveBotUsers(sorted)
+                _botUsers.value = sorted
+                _botStatus.value = ""
+                true
+            },
+            onFailure = {
+                _botStatus.value = "Бот не подключён: ${it.message}"
+                false
+            },
+        )
+    }
+
+    /**
+     * Builds the self-contained subscription key locally — the whole payload
+     * is packed inside the key, so no server is involved.
+     */
     fun issueKey(
-        registration: Registration,
+        planName: String,
         serverIds: List<String>,
         durationDays: Int,
         onIssued: (String) -> Unit,
     ) {
-        val settings = _settings.value
-        val server = AdminApi.normalizeServer(settings.serverBaseUrl)
         val servers = _servers.value.filter { it.id in serverIds }
         if (servers.isEmpty()) {
             notify("Выберите хотя бы один сервер")
@@ -224,17 +273,24 @@ class SubsViewModel : ViewModel() {
         }
         val payload = servers.joinToString("; ") { it.uri }
         val expiresAt = System.currentTimeMillis() + durationDays * SubscriptionLogic.DAY_MS
+        onIssued(KeyCodec.encode(payload, planName, expiresAt))
+    }
+
+    fun sendKeyToUser(user: BotUser, key: String, onSent: (Boolean) -> Unit) {
+        val token = _settings.value.botToken.trim()
+        val text = buildString {
+            append("🔑 Ваш ключ подписки Fox VPN")
+            append("\n\n")
+            append(key)
+            append("\n\nСкопируйте ключ и вставьте в Fox VPN → Подписки → «Подписка по ключу».")
+        }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                AdminApi.issue(server, settings.adminToken, registration.id, payload, expiresAt, "")
-            }
+            val result = withContext(Dispatchers.IO) { BotApi.sendMessage(token, user.chatId, text) }
             result.fold(
-                onSuccess = { issued ->
-                    refreshRegistrations()
-                    onIssued(issued.key)
-                },
-                onFailure = { notify("Не удалось выдать ключ: ${it.message}") },
+                onSuccess = { notify("Ключ отправлен ${user.displayName}") },
+                onFailure = { notify("Не удалось отправить: ${it.message}. Пользователь должен нажать Start у бота.") },
             )
+            onSent(result.isSuccess)
         }
     }
 }

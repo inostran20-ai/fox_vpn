@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.fox.subs.logic.SubscriptionLogic
 import com.fox.subs.model.AdminSettings
+import com.fox.subs.model.BotUser
 import com.fox.subs.model.Client
 import com.fox.subs.model.Plan
 import com.fox.subs.model.ServerConfig
@@ -29,6 +30,8 @@ class SubsStore(context: Context) {
     private val serversKey = "servers"
     private val subsKey = "subscriptions"
     private val settingsKey = "admin_settings"
+    private val botUsersKey = "bot_users"
+    private val botOffsetKey = "bot_update_offset"
 
     fun loadPlans(): List<Plan> = readList(plansKey, object : TypeToken<List<Plan>>() {}.type)
     fun savePlans(v: List<Plan>) = writeList(plansKey, v)
@@ -46,11 +49,26 @@ class SubsStore(context: Context) {
 
     fun loadSettings(): AdminSettings {
         val json = prefs.getString(settingsKey, null) ?: return AdminSettings()
-        return runCatching { gson.fromJson(json, AdminSettings::class.java) }.getOrDefault(AdminSettings())
+        val loaded = runCatching { gson.fromJson(json, AdminSettings::class.java) }.getOrNull() ?: return AdminSettings()
+        return loaded.copy(
+            botToken = loaded.botToken ?: AdminSettings.DEFAULT_BOT_TOKEN,
+            adminChatId = loaded.adminChatId ?: AdminSettings.DEFAULT_ADMIN_CHAT_ID,
+            businessName = loaded.businessName ?: "Fox Subs",
+            subscriptionBaseUrl = loaded.subscriptionBaseUrl ?: "",
+        )
     }
 
     fun saveSettings(v: AdminSettings) =
         prefs.edit().putString(settingsKey, gson.toJson(v)).apply()
+
+    fun loadBotUsers(): List<BotUser> =
+        readList(botUsersKey, object : TypeToken<List<BotUser>>() {}.type)
+
+    fun saveBotUsers(v: List<BotUser>) = writeList(botUsersKey, v)
+
+    fun loadBotOffset(): Long = prefs.getLong(botOffsetKey, -1L)
+
+    fun saveBotOffset(v: Long) = prefs.edit().putLong(botOffsetKey, v).apply()
 
     fun plan(id: String): Plan? = loadPlans().firstOrNull { it.id == id }
     fun client(id: String): Client? = loadClients().firstOrNull { it.id == id }

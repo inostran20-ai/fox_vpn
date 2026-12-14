@@ -95,25 +95,43 @@ fun SettingsScreen(viewModel: MainViewModel) {
 
         Card {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Подписки", style = MaterialTheme.typography.titleMedium)
+                Text("Telegram-бот", style = MaterialTheme.typography.titleMedium)
                 SettingSwitch(
                     title = "Обновлять при запуске",
                     subtitle = "Автообновление подписок старше часа",
                     checked = settings.autoUpdateSubscriptions,
                     onChange = { viewModel.updateSettings { s -> s.copy(autoUpdateSubscriptions = it) } },
                 )
-                var serverUrl by remember(settings.serverBaseUrl) { mutableStateOf(settings.serverBaseUrl) }
+                Text(
+                    "Регистрация и выдача ключей идут через Telegram-бота — отдельный сервер не нужен.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                var botToken by remember(settings.botToken) { mutableStateOf(settings.botToken) }
+                var adminChatId by remember(settings.adminChatId) { mutableStateOf(settings.adminChatId) }
                 OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = { serverUrl = it },
-                    label = { Text("Адрес сервера FoxSubs (http://1.2.3.4:8080)") },
+                    value = botToken,
+                    onValueChange = { botToken = it },
+                    label = { Text("Токен бота") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(onClick = {
-                    viewModel.updateSettings { s -> s.copy(serverBaseUrl = serverUrl.trim()) }
-                    viewModel.notify("Адрес сервера сохранён")
-                }) { Text("Сохранить сервер") }
+                OutlinedTextField(
+                    value = adminChatId,
+                    onValueChange = { adminChatId = it },
+                    label = { Text("Chat ID администратора") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = {
+                        viewModel.updateSettings { s ->
+                            s.copy(botToken = botToken.trim(), adminChatId = adminChatId.trim())
+                        }
+                        viewModel.notify("Настройки бота сохранены")
+                    }) { Text("Сохранить") }
+                    TextButton(onClick = { viewModel.checkBot() }) { Text("Проверить бота") }
+                }
             }
         }
 
