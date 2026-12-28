@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Trader</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:-apple-system,'Roboto','Segoe UI',sans-serif;
+    background:#0e1621; color:#e9edf0; display:flex; flex-direction:column;
+    user-select:none; overflow:hidden;
+  }
+  #header {
+    background:#17212b; padding:10px 14px; display:flex; align-items:center;
+    justify-content:space-between; border-bottom:1px solid #0b131c; flex-shrink:0;
+  }
+  #header .title { font-weight:700; font-size:17px; }
+  #header .title span { color:#6ab3f3; }
+  .chip {
+    background:#232e3c; border-radius:16px; padding:5px 12px; font-size:14px;
+    font-weight:600; display:inline-flex; align-items:center; gap:5px;
+  }
+  #xpbar-wrap { background:#17212b; padding:0 14px 8px; flex-shrink:0; }
+  #xpbar {
+    height:4px; background:#232e3c; border-radius:2px; overflow:hidden;
+  }
+  #xpbar div { height:100%; background:#6ab3f3; width:0%; transition:width .4s; }
+  #lvlrow { display:flex; justify-content:space-between; font-size:11px; color:#8a99a8; margin-top:4px; }
+  #main { flex:1; overflow-y:auto; padding:10px 12px 84px; }
+  .card {
+    background:#17212b; border-radius:12px; padding:12px 14px; margin-bottom:8px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .card .name { font-weight:600; font-size:15px; }
+  .card .sub { font-size:12px; color:#8a99a8; margin-top:3px; }
+  .card .price { font-weight:700; color:#ffd54d; white-space:nowrap; }
+  button {
+    border:none; border-radius:10px; padding:9px 14px; font-size:14px; font-weight:700;
+    background:#2b5278; color:#fff; cursor:pointer; font-family:inherit;
+  }
+  button:active { opacity:.7; }
+  button.buy { background:#2b8a5c; }
+  button.sell { background:#8a4b2b; }
+  button.spin { background:#6a4a9e; width:100%; padding:16px; font-size:17px; }
+  button.small { padding:6px 10px; font-size:12px; }
+  button:disabled { opacity:.4; }
+  .locked { opacity:.45; }
+  .locktag { font-size:11px; color:#e0a34d; }
+  .section { font-size:13px; color:#8a99a8; font-weight:700; text-transform:uppercase;
+             letter-spacing:.5px; margin:14px 2px 8px; }
+  .bubble {
+    background:#182533; border-radius:14px 14px 14px 4px; padding:10px 13px;
+    margin:6px 0; max-width:88%;
+  }
+  .bubble .who { font-weight:700; color:#6ab3f3; font-size:13px; }
+  .bubble .text { font-size:14px; margin:4px 0 8px; line-height:1.35; }
+  .bubble .row { display:flex; align-items:center; gap:8px; }
+  .pill { font-size:11px; border-radius:10px; padding:2px 8px; font-weight:700; }
+  .pill.up { background:#203d2c; color:#7bd99a; }
+  .pill.down { background:#46272a; color:#e08a8a; }
+  .pill.ttl { background:#232e3c; color:#8a99a8; }
+  .empty { text-align:center; color:#5d6b7a; padding:40px 20px; font-size:14px; }
+  #nav {
+    position:fixed; bottom:0; left:0; right:0; background:#17212b; display:flex;
+    border-top:1px solid #0b131c; z-index:10;
+  }
+  #nav div {
+    flex:1; text-align:center; padding:9px 0 11px; font-size:11px; color:#8a99a8; cursor:pointer;
+  }
+  #nav div .ic { font-size:20px; display:block; margin-bottom:2px; }
+  #nav div.active { color:#6ab3f3; }
+  #toast {
+    position:fixed; top:14px; left:50%; transform:translateX(-50%) translateY(-80px);
+    background:#232e3c; color:#fff; padding:10px 18px; border-radius:12px; font-size:14px;
+    font-weight:600; z-index:50; transition:transform .3s; max-width:90%; text-align:center;
+  }
+  #toast.show { transform:translateX(-50%) translateY(0); }
+  #modal {
+    position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:60; display:none;
+    align-items:center; justify-content:center; padding:24px;
+  }
+  #modal .box {
+    background:#17212b; border-radius:16px; padding:24px; max-width:340px; width:100%;
+    text-align:center;
+  }
+  #modal h2 { margin:8px 0; }
+  #modal p { color:#a8b6c4; font-size:14px; line-height:1.5; margin-bottom:16px; }
+  .big { font-size:34px; }
+  .result {
+    background:#1d2b3a; border-radius:14px; padding:16px; text-align:center; margin:10px 0;
+    display:none;
+  }
+  .result .num { font-size:22px; font-weight:800; letter-spacing:1px; margin:6px 0; }
+  .stat { display:flex; justify-content:space-between; padding:9px 2px; font-size:14px;
+          border-bottom:1px solid #1d2836; }
+  .stat:last-child { border:none; }
+  .stat b { color:#ffd54d; }
+</style>
+</head>
+<body>
+<div id="header">
+  <div class="title">🇹 Тра<span>дер</span></div>
+  <div style="display:flex;gap:6px">
+    <div class="chip">⭐ <span id="hStars">0</span></div>
+    <div class="chip" id="hLvl">lvl 1</div>
+  </div>
+</div>
+<div id="xpbar-wrap">
+  <div id="xpbar"><div id="xpfill"></div></div>
+  <div id="lvlrow"><span id="lvlName">Новичок</span><span id="xpText"></span></div>
+</div>
+<div id="main"></div>
+<div id="nav">
+  <div data-tab="market" class="active"><span class="ic">🛍</span>Маркет</div>
+  <div data-tab="chat"><span class="ic">💬</span>Чат<span id="chatBadge"></span></div>
+  <div data-tab="roulette"><span class="ic">🎰</span>Рулетка</div>
+  <div data-tab="accounts"><span class="ic">📱</span>Аккаунты</div>
+  <div data-tab="profile"><span class="ic">👤</span>Профиль</div>
+</div>
+<div id="toast"></div>
+<div id="modal"><div class="box" id="modalBox"></div></div>
+
+<script>
+'use strict';
+
+const LEVELS = [0,100,300,700,1500,3000,6000,12000,24000];
+const LEVEL_NAMES = ["Новичок","Барыга","Селлер","Трейдер","Оптовик","Магнат",
+                     "Король рынка","Легенда барахолки","Дуров 2.0"];
+const GIFTS = [
+  ["🎀 Ленточка",1,25], ["🍯 Медовик",1,50], ["🧸 Плюшевый медведь",1,100],
+  ["🚀 Ракета",2,250], ["💎 Бриллиант",2,500], ["🏆 Кубок",3,1000],
+  ["💰 Мешок звёзд",3,2500], ["🎩 Кепка Дурова",4,5000], ["🐼 Панда",4,7500],
+  ["🃏 Джек-в-коробке",5,10000],
+];
+const USERNAMES = [
+  ["@kirill_p",2,300], ["@anna2024",2,500], ["@crypto_win",3,1200],
+  ["@shop",4,4000], ["@five",5,9000], ["@durov",6,25000],
+];
+const COUNTRIES = [
+  ["Россия","+7","🇷🇺",1.0,40], ["Украина","+380","🇺🇦",1.3,25],
+  ["США","+1","🇺🇸",1.8,20], ["Беларусь","+375","🇧🇾",1.5,15],
+];
+const BUYERS = ["Артём","Даша","Максим","Кристина","Тимур","Соня","Влад",
+                "Ника","Гоша","Лиза","Руслан","Марго","Стас","Ева"];
+const ROULETTE_COST = 200;
+const OFFER_TTL = 240;
+const COOLDOWN_MIN = 360;
+const MONTH_H = 720;
+const MAX_AGE_H = 12 * MONTH_H;
+const SAVE_KEY = 'trader_save_v1';
+
+let S = null;
+let tab = 'market';
+
+function freshState() {
+  return {
+    stars:500, xp:0, sold:0, spins:0, gameTime:0, lastReal:Date.now(),
+    gifts:[], usernames:[], numbers:[], accounts:[], offers:[],
+    marketGifts:{}, marketUsernames:{}, marketRefreshed:0,
+  };
+}
+
+function save() {
+  S.lastReal = Date.now();
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e) {}
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      S = Object.assign(freshState(), JSON.parse(raw));
+      advance(Math.floor((Date.now() - S.lastReal) / 1000));
+      return;
+    }
+  } catch(e) {}
+  S = freshState();
+  refreshMarket();
+}
+
+function level() {
+  let lvl = 1;
+  LEVELS.forEach((need, i) => { if (S.xp >= need) lvl = i + 1; });
+  return lvl;
+}
+
+function baseOf(table, name) {
+  const row = table.find(r => r[0] === name);
+  return row ? row[2] : 100;
+}
+
+function prettyScore(number) {
+  const digits = number.replace('+','');
+  const tail = digits.slice(-4);
+  let score = 0;
+  const uniq = new Set(tail.split(''));
+  if (uniq.size === 1) score += 5;
+  else if (tail[0]===tail[1] && tail[1]===tail[2]) score += 3;
+  else if (uniq.size <= 2) score += 2;
+  if (/777|123|000/.test(tail)) score += 2;
+  if ('01239'.includes(digits[digits.length-1])) score += 1;
+  return score;
+}
+
+function accountValue(acc) {
+  const c = COUNTRIES.find(x => x[0] === acc.country);
+  const mult = c ? c[3] : 1;
+  return Math.round(150 * mult * (1 + acc.ageH / (2*30*24)) * (1 + 0.35*acc.score));
+}
+
+function giftPrice(base) { return Math.max(5, Math.round(base * (0.7 + Math.random()*0.6))); }
+
+function refreshMarket() {
+  GIFTS.forEach(g => S.marketGifts[g[0]] = giftPrice(g[2]));
+  USERNAMES.forEach(u => S.marketUsernames[u[0]] = giftPrice(u[2]));
+  S.marketRefreshed = S.gameTime;
+}
+
+function genOffers(count) {
+  S.offers = S.offers.filter(o => o.ttl > 0);
+  for (let i = 0; i < count; i++) {
+    const roll = Math.random();
+    if (roll < 0.5 && S.gifts.length) {
+      const g = S.gifts[Math.floor(Math.random()*S.gifts.length)];
+      S.offers.push({ kind:'gift', name:g.name, price:Math.round(baseOf(GIFTS,g.name)*(0.7+Math.random()*0.75)),
+                      who:BUYERS[Math.floor(Math.random()*BUYERS.length)], ttl:OFFER_TTL });
+    } else if (roll < 0.75 && S.usernames.length) {
+      const u = S.usernames[Math.floor(Math.random()*S.usernames.length)];
+      S.offers.push({ kind:'username', name:u, price:Math.round(baseOf(USERNAMES,u)*(0.7+Math.random()*0.9)),
+                      who:BUYERS[Math.floor(Math.random()*BUYERS.length)], ttl:OFFER_TTL });
+    } else if (S.accounts.length) {
+      const ready = S.accounts.filter(a => a.cooldownUntil <= S.gameTime);
+      if (!ready.length) continue;
+      const a = ready[Math.floor(Math.random()*ready.length)];
+      S.offers.push({ kind:'account', name:a.number, country:a.country,
+                      price:accountValue(a),
+                      who:BUYERS[Math.floor(Math.random()*BUYERS.length)], ttl:OFFER_TTL });
+    }
+  }
+}
+
+function advance(minutes) {
+  S.gameTime += minutes;
+  S.offers.forEach(o => o.ttl -= minutes);
+  S.offers = S.offers.filter(o => o.ttl > 0);
+  S.accounts.forEach(a => a.ageH = Math.min(MAX_AGE_H, a.ageH + minutes/60));
+  if (S.gameTime - S.marketRefreshed >= 45) refreshMarket();
+  const step = Math.floor(minutes / 30);
+  for (let i = 0; i < step; i++) {
+    if (Math.random() < 0.6) genOffers(1 + Math.floor(Math.random()*2));
+  }
+}
+
+function fmt(n) { return n.toLocaleString('ru-RU'); }
+function fmtAge(h) {
+  if (h < 24) return Math.max(1, Math.floor(h)) + ' ч';
+  if (h < MONTH_H) return Math.floor(h/24) + ' дн';
+  return (h/MONTH_H).toFixed(1) + ' мес';
+}
+function fmtLeft(min) {
+  if (min <= 0) return 'готово';
+  if (min < 60) return Math.max(1, Math.ceil(min)) + ' мин';
+  return (min/60).toFixed(1) + ' ч';
+}
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function modal(html) {
+  const m = document.getElementById('modal');
+  document.getElementById('modalBox').innerHTML = html +
+    '<button style="margin-top:6px" onclick="document.getElementById(\'modal\').style.display=\'none\'">Понятно</button>';
+  m.style.display = 'flex';
+}
+
+function addXp(amount) {
+  const before = level();
+  S.xp += amount;
+  const after = level();
+  if (after > before) {
+    let opened = '';
+    if (after >= 2) opened += '🌐 Юзернеймы<br>';
+    if (after >= 3) opened += '🎰 Рулетка номеров и 📱 аккаунты<br>';
+    modal('<div class="big">🎉</div><h2>Уровень ' + after + '</h2><p>' +
+          LEVEL_NAMES[after-1] + '</p><p>' + opened + '</p>');
+  }
+}
+
+function sellOffer(idx) {
+  const o = S.offers[idx];
+  if (!o) return;
+  if (o.kind === 'account') {
+    const acc = S.accounts.find(a => a.number === o.name);
+    if (!acc) return;
+    if (acc.cooldownUntil > S.gameTime) {
+      toast('⏳ Аккаунт ещё на отлежке — покупатель ушёл');
+      S.offers.splice(idx, 1);
+      render();
+      return;
+    }
+    S.accounts.splice(S.accounts.indexOf(acc), 1);
+    addXp(50);
+  } else if (o.kind === 'gift') {
+    const i = S.gifts.findIndex(g => g.name === o.name);
+    if (i < 0) return;
+    S.gifts.splice(i, 1);
+    addXp(10);
+  } else {
+    const i = S.usernames.indexOf(o.name);
+    if (i < 0) return;
+    S.usernames.splice(i, 1);
+    addXp(25);
+  }
+  S.stars += o.price;
+  S.sold++;
+  S.offers.splice(idx, 1);
+  toast('✅ Продано за ' + fmt(o.price) + ' ⭐ (+' + (o.kind==='account'?50:o.kind==='username'?25:10) + ' XP)');
+  save(); render();
+}
+
+function buyGift(name) {
+  const price = S.marketGifts[name];
+  if (S.stars < price) { toast('❌ Не хватает звёзд'); return; }
+  S.stars -= price;
+  S.gifts.push({ name });
+  toast('🛍 Куплено: ' + name);
+  save(); render();
+}
+
+function buyUsername(name, minLvl) {
+  if (level() < minLvl) { toast('🔒 Нужен ' + minLvl + ' уровень'); return; }
+  const price = S.marketUsernames[name];
+  if (S.stars < price) { toast('❌ Не хватает звёзд'); return; }
+  S.stars -= price;
+  S.usernames.push(name);
+  toast('🌐 Куплено: ' + name);
+  save(); render();
+}
+
+function spin() {
+  if (S.stars < ROULETTE_COST) { toast('Рулетка стоит ' + ROULETTE_COST + ' ⭐'); return; }
+  S.stars -= ROULETTE_COST;
+  S.spins++;
+  const total = COUNTRIES.reduce((s,c) => s+c[4], 0);
+  let r = Math.random() * total;
+  let c = COUNTRIES[0];
+  for (const x of COUNTRIES) { r -= x[4]; if (r <= 0) { c = x; break; } }
+  let digits = '';
+  for (let i = 0; i < 9; i++) digits += Math.floor(Math.random()*10);
+  const number = c[1] + digits;
+  const score = prettyScore(number);
+  S.numbers.push({ number, country:c[0], flag:c[2], code:c[1], score });
+  save();
+  const el = document.getElementById('result');
+  el.style.display = 'block';
+  el.innerHTML = '<div style="font-size:30px">' + c[2] + '</div>' +
+    '<div class="num">' + number + '</div>' +
+    '<div style="color:#8a99a8">' + c[0] + ' · ' + '✨'.repeat(Math.max(1,score)) + '</div>' +
+    (score >= 5 ? '<div style="color:#ffd54d;margin-top:6px">💎 ЗОЛОТОЙ НОМЕР!</div>' : '');
+  render();
+}
+
+function createAccount(idx) {
+  if (level() < 3) { toast('🔒 Нужен 3 уровень'); return; }
+  const n = S.numbers[idx];
+  if (!n) return;
+  S.numbers.splice(idx, 1);
+  S.accounts.push({ number:n.number, country:n.country, score:n.score,
+                    ageH:1, cooldownUntil:S.gameTime + COOLDOWN_MIN });
+  toast('📱 Аккаунт создан — на отлежку 6 ч');
+  save(); render();
+}
+
+function resetGame() {
+  localStorage.removeItem(SAVE_KEY);
+  S = freshState();
+  refreshMarket();
+  modal('<div class="big">🔄</div><h2>Новая игра</h2><p>Старт: 500 ⭐. Удачи!</p>');
+  save(); render();
+}
+
+function waitBtn() {
+  advance(30);
+  toast('⏳ +30 минут игры');
+  save(); render();
+}
+
+/* ---------- render ---------- */
+
+function giftCard(name, lvl, market, minLvl) {
+  const price = market[name];
+  const locked = level() < minLvl;
+  return '<div class="card' + (locked?' locked':'') + '">' +
+    '<div><div class="name">' + name + '</div>' +
+    (locked ? '<div class="locktag">🔒 уровень ' + minLvl + '</div>'
+            : '<div class="sub">перепродажа +' + (minLvl===0?10:'') + '</div>') +
+    '</div>' +
+    '<div style="text-align:right"><div class="price">⭐ ' + fmt(price) + '</div>' +
+    (locked ? '' : '<button class="buy small" onclick="buyGift(\'' + name.replace(/'/g,"\\'") + '\')">Купить</button>') +
+    '</div></div>';
+}
+
+function renderMarket() {
+  let h = '<div class="section">NFT-подарки</div>';
+  GIFTS.forEach(g => h += giftCard(g[0], g[1], S.marketGifts, g[1]));
+  h += '<div class="section">Юзернеймы' + (level()<2 ? ' · 🔒 с уровня 2' : '') + '</div>';
+  USERNAMES.forEach(u => {
+    const locked = level() < u[1];
+    h += '<div class="card' + (locked?' locked':'') + '">' +
+      '<div><div class="name">' + u[0] + '</div>' +
+      (locked ? '<div class="locktag">🔒 уровень ' + u[1] + '</div>' : '') + '</div>' +
+      '<div style="text-align:right"><div class="price">⭐ ' + fmt(S.marketUsernames[u[0]]) + '</div>' +
+      (locked ? '' : '<button class="buy small" onclick="buyUsername(\'' + u[0] + '\',' + u[1] + ')">Купить</button>') +
+      '</div></div>';
+  });
+  h += '<div style="text-align:center;margin:12px 0"><button onclick="waitBtn()">🕐 Подождать 30 мин игры</button></div>';
+  return h;
+}
+
+function renderChat() {
+  if (!S.offers.length) {
+    return '<div class="empty">💬 Покупатели пока молчат.<br><br>Купите подарки на маркете и подождите — ' +
+           'предложения придут в чат.</div>' +
+           '<div style="text-align:center"><button onclick="waitBtn()">🕐 Подождать 30 мин</button></div>';
+  }
+  let h = '';
+  S.offers.forEach((o, idx) => {
+    let avg, label;
+    if (o.kind === 'gift') { avg = baseOf(GIFTS, o.name); label = o.name; }
+    else if (o.kind === 'username') { avg = baseOf(USERNAMES, o.name); label = o.name; }
+    else { avg = accountValue({country:o.country, ageH:0, score:0}); label = o.name; }
+    const up = o.price >= avg;
+    h += '<div class="bubble"><div class="who">' + o.who + '</div>' +
+      '<div class="text">Куплю <b>' + label + '</b> за <b style="color:#ffd54d">⭐ ' + fmt(o.price) + '</b></div>' +
+      '<div class="row"><span class="pill ' + (up?'up':'down') + '">' + (up?'▲ выше рынка':'▼ ниже рынка') + '</span>' +
+      '<span class="pill ttl">⏳ ' + fmtLeft(o.ttl) + '</span>' +
+      '<button class="sell small" onclick="sellOffer(' + idx + ')">Продать</button></div></div>';
+  });
+  return h;
+}
+
+function renderRoulette() {
+  if (level() < 3) {
+    return '<div class="empty">🎰 Рулетка номеров<br>откроется на 3 уровне.<br><br>' +
+           'Перепродавайте подарки и качайтесь!</div>';
+  }
+  let h = '<button class="spin" onclick="spin()">🎰 Крутить за ⭐ ' + ROULETTE_COST + '</button>' +
+    '<div class="result" id="result"></div>';
+  if (S.numbers.length) {
+    h += '<div class="section">Номера (' + S.numbers.length + ')</div>';
+    S.numbers.forEach((n, idx) => {
+      h += '<div class="card"><div><div class="name">' + n.flag + ' ' + n.number + '</div>' +
+        '<div class="sub">' + n.country + ' · ' + '✨'.repeat(Math.max(1,n.score)) + '</div></div>' +
+        '<button class="small" onclick="createAccount(' + idx + ')">Создать аккаунт</button></div>';
+    });
+  }
+  return h;
+}
+
+function renderAccounts() {
+  if (level() < 3) {
+    return '<div class="empty">📱 Аккаунты<br>откроются на 3 уровне.</div>';
+  }
+  let h = '';
+  if (!S.numbers.length && !S.accounts.length) {
+    h += '<div class="empty">Нет номеров и аккаунтов.<br>Крутите рулетку 🎰</div>';
+  }
+  if (S.accounts.length) {
+    h += '<div class="section">Аккаунты (' + S.accounts.length + ')</div>';
+    S.accounts.forEach(a => {
+      const left = a.cooldownUntil - S.gameTime;
+      const ready = left <= 0;
+      h += '<div class="card"><div><div class="name">📱 ' + a.number + '</div>' +
+        '<div class="sub">возраст ' + fmtAge(a.ageH) + ' · ' + '✨'.repeat(Math.max(1,a.score)) +
+        ' · оценка ⭐ ' + fmt(accountValue(a)) + '</div>' +
+        '<div class="sub" style="color:' + (ready?'#7bd99a':'#e0a34d') + '">' +
+        (ready ? '✅ можно продавать (ждите покупателя в чате)' : '⏳ отлежка: ' + fmtLeft(left)) +
+        '</div></div></div>';
+    });
+  }
+  if (S.numbers.length) {
+    h += '<div class="section">Номера без аккаунта (' + S.numbers.length + ')</div>';
+    S.numbers.forEach((n, idx) => {
+      h += '<div class="card"><div><div class="name">' + n.flag + ' ' + n.number + '</div>' +
+        '<div class="sub">' + n.country + ' · ✨' + n.score + '</div></div>' +
+        '<button class="small" onclick="createAccount(' + idx + ')">Создать</button></div>';
+    });
+  }
+  h += '<div style="font-size:12px;color:#5d6b7a;margin-top:10px;line-height:1.5">' +
+       'Чем старше аккаунт, тем дороже (максимум — 1 год). Отлежка после создания — 6 ч игры.</div>';
+  return h;
+}
+
+function renderProfile() {
+  const lvl = level();
+  const cur = LEVELS[lvl-1], next = lvl < LEVELS.length ? LEVELS[lvl] : null;
+  const pct = next ? Math.min(100, Math.round(100*(S.xp-cur)/(next-cur))) : 100;
+  let inv = 0;
+  S.gifts.forEach(() => inv++);
+  return '<div class="card" style="display:block">' +
+    '<div style="text-align:center;padding:8px 0"><div style="font-size:40px">🦊</div>' +
+    '<div class="name" style="font-size:17px">@trader</div>' +
+    '<div class="sub">' + LEVEL_NAMES[lvl-1] + ' · уровень ' + lvl + '</div></div>' +
+    '<div id="xpbar" style="margin-top:10px"><div style="width:' + pct + '%"></div></div>' +
+    '<div class="sub" style="margin-top:5px;text-align:center">XP: ' + fmt(S.xp) +
+    (next ? ' / ' + fmt(next) : ' · максимум') + '</div></div>' +
+    '<div class="card" style="display:block">' +
+    '<div class="stat"><span>Баланс</span><b>⭐ ' + fmt(S.stars) + '</b></div>' +
+    '<div class="stat"><span>Сделок продано</span><b>' + S.sold + '</b></div>' +
+    '<div class="stat"><span>Спинов рулетки</span><b>' + S.spins + '</b></div>' +
+    '<div class="stat"><span>Подарки</span><b>' + S.gifts.length + '</b></div>' +
+    '<div class="stat"><span>Юзернеймы</span><b>' + S.usernames.length + '</b></div>' +
+    '<div class="stat"><span>Номера</span><b>' + S.numbers.length + '</b></div>' +
+    '<div class="stat"><span>Аккаунты</span><b>' + S.accounts.length + '</b></div>' +
+    '<div class="stat"><span>Время в игре</span><b>' + fmtAge(S.gameTime/60) + '</b></div>' +
+    '</div>' +
+    '<div style="text-align:center;margin-top:10px"><button class="sell" onclick="' +
+    'if(confirm(\'Начать заново? Прогресс будет потерян.\'))resetGame()">🔄 Новая игра</button></div>' +
+    '<div style="font-size:11px;color:#5d6b7a;text-align:center;margin-top:10px">' +
+    'Прогресс сохраняется автоматически. Время в игре идёт даже когда приложение закрыто.</div>';
+}
+
+function render() {
+  document.getElementById('hStars').textContent = fmt(S.stars);
+  document.getElementById('hLvl').textContent = 'lvl ' + level();
+  document.getElementById('lvlName').textContent = LEVEL_NAMES[level()-1];
+  const lvl = level();
+  const cur = LEVELS[lvl-1], next = lvl < LEVELS.length ? LEVELS[lvl] : null;
+  const pct = next ? Math.min(100, 100*(S.xp-cur)/(next-cur)) : 100;
+  document.getElementById('xpfill').style.width = pct + '%';
+  document.getElementById('xpText').textContent = next ? fmt(S.xp) + ' / ' + fmt(next) + ' XP' : 'макс';
+  document.getElementById('chatBadge').innerHTML = S.offers.length ?
+    ' <span style="color:#e0705d;font-weight:700">(' + S.offers.length + ')</span>' : '';
+  const m = document.getElementById('main');
+  if (tab === 'market') m.innerHTML = renderMarket();
+  else if (tab === 'chat') m.innerHTML = renderChat();
+  else if (tab === 'roulette') { const keep = document.getElementById('result'); const shown = keep ? keep.outerHTML : ''; m.innerHTML = renderRoulette(); if (shown && !document.getElementById('result')) {} }
+  else if (tab === 'accounts') m.innerHTML = renderAccounts();
+  else m.innerHTML = renderProfile();
+  document.querySelectorAll('#nav div').forEach(d => d.classList.toggle('active', d.dataset.tab === tab));
+}
+
+document.querySelectorAll('#nav div').forEach(d => {
+  d.addEventListener('click', () => { tab = d.dataset.tab; render(); });
+});
+
+load();
+setInterval(() => {
+  const minutes = Math.floor((Date.now() - S.lastReal) / 1000);
+  if (minutes > 0) { advance(minutes); S.lastReal = Date.now(); render(); save(); }
+}, 5000);
+render();
+</script>
+</body>
+</html>
